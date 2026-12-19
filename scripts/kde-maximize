@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# KDE-style window maximize via resize (does NOT set fullscreen = 1).
+# Reads monitor.reserved (Omarchy bar + dock) and hyprbars height so maximized
+# windows keep their titlebar, never trigger unmaximize_others(), and respect
+# the dock on every edge and display scale.
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/kde-maximize"
+TOLERANCE=8
+mkdir -p "$STATE_DIR"
+
+ADDR="${1:-}"
+if [[ -n "$ADDR" ]]; then
+  [[ "$ADDR" == 0x* ]] || ADDR="0x$ADDR"
+  WIN_JSON="$(hyprctl clients -j | jq -c --arg a "$ADDR" 'first(.[] | select(.address == $a)) // empty')"
+else
+  WIN_JSON="$(hyprctl activewindow -j)"
+fi
+
+if [[ -z "$WIN_JSON" ]] || [[ "$(jq -r '.address // empty' <<< "$WIN_JSON")" == "" ]]; then
+  exit 0
+fi
+
+ADDR="$(jq -r '.address' <<< "$WIN_JSON")"
+MON_ID="$(jq -r '.monitor' <<< "$WIN_JSON")"
+FLOATING="$(jq -r '.floating' <<< "$WIN_JSON")"
+FULLSCREEN="$(jq -r '.fullscreen // 0' <<< "$WIN_JSON")"
+WX="$(jq -r '.at[0]' <<< "$WIN_JSON")"
+WY="$(jq -r '.at[1]' <<< "$WIN_JSON")"
+WW="$(jq -r '.size[0]' <<< "$WIN_JSON")"
+WH="$(jq -r '.size[1]' <<< "$WIN_JSON")"
+
+MON_JSON="$(hyprctl monitors -j | jq -c --argjson id "$MON_ID" 'first(.[] | select(.id == $id)) // empty')"
+if [[ -z "$MON_JSON" ]]; then
+  exit 0
+fi
+
+# Calculate usable work area in logical coordinates (accounting for scale,
+# transform, and reserved zones for bar + dock).
+read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r '
+  (.scale // 1) as $s |
+  (if ($s > 0) then $s else 1 end) as $scale |
+  ((.width / $scale) | floor) as $lw |
+  ((.height / $scale) | floor) as $lh |
+  (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
+  (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
+  (.reserved // [0, 0, 0, 0]) as $r |
+  "\((.x // 0) + ($r[0] // 0)) \((.y // 0) + ($r[1] // 0)) \($w - ($r[0] // 0) - ($r[2] // 0)) \($h - ($r[1] // 0) - ($r[3] // 0))"
+' <<< "$MON_JSON")
+
+BORDER="$(hyprctl getoption general:border_size -j 2>/dev/null | jq -r '.int // 0')"
+HAS_TITLEBAR=0
+if hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "hyprbars")' >/dev/null 2>&1; then
+  if jq -e '(.tags // []) | any(test("^omarchy-titlebar\\*?$"))' <<< "$WIN_JSON" >/dev/null 2>&1; then
+    HAS_TITLEBAR=1
+  fi
+fi
+
+BAR_H=0
+if (( HAS_TITLEBAR )); then
+  BAR_H="$(hyprctl getoption plugin:hyprbars:bar_height -j 2>/dev/null | jq -r '.int // 30')"
+fi
+
+TX=$((AREA_X + BORDER))
+TY=$((AREA_Y + BAR_H + BORDER))
+TW=$((AREA_W - BORDER * 2))
+TH=$((AREA_H - BAR_H - BORDER * 2))
+(( TW < 100 )) && TW=100
+(( TH < 100 )) && TH=100
+
+apply_geom() {
+  local x="$1" y="$2" w="$3" h="$4"
+  local target="window = \"address:$ADDR\""
+  hyprctl dispatch "hl.dsp.window.resize({ x = $w, y = $h, relative = false, $target })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false, $target })" >/dev/null
+}
+
+# Leave native maximized/fullscreen first so resize applies cleanly.
+if (( FULLSCREEN != 0 )); then
+  hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"address:$ADDR\" })" >/dev/null
+fi
+
+if [[ "$FLOATING" != "true" ]]; then
+  hyprctl dispatch "hl.dsp.window.float({ action = \"on\", window = \"address:$ADDR\" })" >/dev/null
+fi
+
+STATE_FILE="$STATE_DIR/${ADDR}.json"
+
+abs_diff() {
+  local d=$(( $1 - $2 ))
+  (( d < 0 )) && d=$(( -d ))
+  echo "$d"
+}
+
+if [[ -f "$STATE_FILE" ]] \
+  && (( $(abs_diff "$WX" "$TX") <= TOLERANCE )) \
+  && (( $(abs_diff "$WY" "$TY") <= TOLERANCE )) \
+  && (( $(abs_diff "$WW" "$TW") <= TOLERANCE )) \
+  && (( $(abs_diff "$WH" "$TH") <= TOLERANCE )); then
+  read -r PX PY PW PH < <(jq -r '"\(.x) \(.y) \(.w) \(.h)"' "$STATE_FILE")
+  rm -f "$STATE_FILE"
+  apply_geom "$PX" "$PY" "$PW" "$PH"
+else
+  jq -cn --argjson x "$WX" --argjson y "$WY" --argjson w "$WW" --argjson h "$WH" \
+    '{x: $x, y: $y, w: $w, h: $h}' > "$STATE_FILE"
+  apply_geom "$TX" "$TY" "$TW" "$TH"
+fi

@@ -18,12 +18,12 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `×` / clique do meio para fechar, fallback para minimizadas e toggle no menu).
 - **Menu Layout sempre atualizado** por monitor e traduções (`en`, `pt-BR`, `pt`) seguindo `Commons.I18n.language`.
 
-### Preset opcional para Hyprland (`hypr/kde-floating.lua` + `hypr/kde-maximize.lua`)
+### Preset opcional para Hyprland (`hypr/kde-floating.lua` + `scripts/kde-maximize`)
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
-- `hypr/kde-maximize.lua`: maximizar estilo KDE por redimensionamento (`o.kde_maximize_toggle()`), sem usar `fullscreen = 1` — respeita barra + dock, mantém barras de título e não sofre com `unmaximize_others()` quando novas janelas abrem. Exemplo de atalho em `~/.config/hypr/bindings.lua`:
+- `scripts/kde-maximize` (instalado em `~/.local/bin/kde-maximize`): maximizar estilo KDE por redimensionamento (`hyprctl` + `jq`), lendo `monitor.reserved` (barra + dock) e `hyprbars`, **sem usar `fullscreen = 1`** — respeita barra + dock em qualquer borda/escala, mantém barras de título e não sofre com `unmaximize_others()`. Exemplo de atalho sem conflito em `~/.config/hypr/bindings.lua`:
   ```lua
-  o.bind("SUPER + M", "Maximize window (KDE-style)", function() o.kde_maximize_toggle() end)
+  o.rebind("SUPER + ALT + F", "Maximize window (KDE-style)", "kde-maximize")
   ```
 
 ## Instalação
