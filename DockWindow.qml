@@ -122,9 +122,9 @@ PanelWindow {
   // stays while the pointer, a menu, or a drag still needs it. As it comes, the
   // dock stays out on an empty workspace, where it is the way to start
   // something, and hides once the workspace has a window. It can also be set to
-  // stay out always or to hide always. A maximized window hides it either way,
-  // so it can still be called up.
-  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || fullscreenMode === 1 || (dock.visibility === "first-app" && occupied) || ((dock.visibility === "dodge" || dock.visibility === "dodge-active") && overlapped))
+  // stay out always or to hide always. A maximized window hides it unless
+  // visibility is set to "always", so maximizing respects the reserved zone.
+  readonly property bool autohide: !!dock && (dock.visibility === "hidden" || (fullscreenMode === 1 && dock.visibility !== "always") || (dock.visibility === "first-app" && occupied) || ((dock.visibility === "dodge" || dock.visibility === "dodge-active") && overlapped))
   property bool revealed: false
   readonly property bool menuOpen: menuItem !== null || settingsMenu
   property var previewItem: null
@@ -434,7 +434,7 @@ PanelWindow {
   // Reserve space for the dock itself when always visible (like KDE/GNOME),
   // while keeping popupRoom unreserved and yielding all space when autohiding.
   exclusionMode: ExclusionMode.Normal
-  exclusiveZone: !!window.dock && window.dock.visibility === "always" && window.fullscreenMode !== 1
+  exclusiveZone: !!window.dock && window.dock.visibility === "always"
     ? window.gap + window.slotSize
     : 0
 
