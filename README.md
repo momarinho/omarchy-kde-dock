@@ -1,19 +1,64 @@
-# mateus.dock
+# Omarchy KDE-Style Dock (`mateus.dock`)
 
-Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (baseado no `omarchy.dock`).
+Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `omarchy.dock`, mantendo o ID `mateus.dock` no `manifest.json` para compatibilidade com o `shell.json`) + preset **opcional** do Hyprland para deixar janelas *floating* mais próximas do KDE Plasma.
+
+> **Nota sobre o nome / PRs upstream:** o nome do repositório pode mudar, mas a pasta local de instalação deve continuar sendo `~/.config/omarchy/plugins/mateus.dock` (igual ao `id` no `manifest.json`). Quando as mudanças são levadas para PR no `omacom/omarchy`, elas seguem os nomes oficiais do próprio Omarchy (`omarchy.dock`).
+
+## O que vem incluído
+
+### Dock (`mateus.dock`)
+- **Espaço reservado no modo `always` (`exclusiveZone`)** — inclusive quando uma janela está **maximizada** (`fullscreenMode === 1`), igual ao KDE; tela cheia real (`F11` / `fullscreenMode >= 2`) continua cobrindo a dock.
+- **Extend to edges** (`extend`), **Alinhamento** (`start` / `center` / `end`) e **Tamanho dos ícones** (`small` / `medium` / `large`).
+- **Visibilidade:** `always`, `first-app`, `dodge` (incluindo janelas em *special workspace* visível), `dodge-active` (desvia apenas da janela focada) e `hidden`.
+- **Indicador de múltiplas janelas:** até 4 pontos centralizados entre o ícone e a borda da `shelf` (pílula + cor accent quando focado).
+- **Separador** sutil entre apps fixados e apps abertos.
+- **Scroll no ícone** para alternar entre janelas abertas do app.
+- **Lista de janelas por título** no menu de botão direito (largura automática via `contentWidth`).
+- **Duplo clique** na faixa vazia da barra estendida para alternar o fundo (`auto` → `glassy` → `none`).
+- **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `×` / clique do meio para fechar, fallback para minimizadas e toggle no menu).
+- **Menu Layout sempre atualizado** por monitor e traduções (`en`, `pt-BR`, `pt`) seguindo `Commons.I18n.language`.
+
+### Preset opcional para Hyprland (`hypr/kde-floating.lua`)
+- `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
+- `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
+- `input.follow_mouse = 2` (foco por clique)
 
 ## Instalação
 
-Clone o repositório diretamente na pasta de plugins do Omarchy:
+Clone o repositório **sempre** para a pasta `~/.config/omarchy/plugins/mateus.dock` (mesmo que o nome do repo mude, troque apenas a URL):
 
 ```bash
 git clone https://github.com/momarinho/mateus.dock.git ~/.config/omarchy/plugins/mateus.dock
+omarchy-restart-shell
 ```
 
-Depois disso, o Omarchy reconhece o plugin automaticamente (caso não apareça de imediato, reinicie o shell ou a sessão).
+### Instalar o preset opcional do Hyprland
+
+```bash
+~/.config/omarchy/plugins/mateus.dock/scripts/install-kde-floating.sh
+```
+
+*(Ou copie manualmente [`hypr/kde-floating.lua`](hypr/kde-floating.lua) para `~/.config/hypr/kde-floating.lua`, adicione `require("hypr.kde-floating")` ao `~/.config/hypr/hyprland.lua` e rode `hyprctl reload`.)*
 
 ## Atualização
 
 ```bash
 git -C ~/.config/omarchy/plugins/mateus.dock pull
+omarchy-restart-shell
 ```
+
+*(Se o repositório for renomeado no GitHub, atualize o remote local uma vez com:)*
+```bash
+git -C ~/.config/omarchy/plugins/mateus.dock remote set-url origin https://github.com/momarinho/<NOVO-NOME>.git
+```
+
+## Scripts de teste
+
+- **Auto-teste visual com vídeo + frames PNG** (restaura a configuração original da dock ao sair):
+  ```bash
+  ~/.config/omarchy/plugins/mateus.dock/scripts/auto-test-dock.sh
+  ```
+- **Roteiro interativo gravado:**
+  ```bash
+  ~/.config/omarchy/plugins/mateus.dock/scripts/verify-dock.sh
+  ```
