@@ -18,8 +18,4 @@ hl.config({
       respect_gaps = true,
     },
   },
-  misc = {
-    -- Leave maximized/fullscreen windows as-is when new windows open instead of inheriting maximized state.
-    on_focus_under_fullscreen = 0,
-  },
 })
