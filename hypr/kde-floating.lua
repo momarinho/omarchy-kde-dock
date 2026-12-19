@@ -18,8 +18,4 @@ hl.config({
       respect_gaps = true,
     },
   },
-  input = {
-    -- Click-to-focus (KDE/Windows default) instead of focus-follows-mouse.
-    follow_mouse = 2,
-  },
 })
