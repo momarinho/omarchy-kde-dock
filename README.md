@@ -21,6 +21,7 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 ### Preset opcional para Hyprland (`hypr/kde-floating.lua`)
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
+- `misc.on_focus_under_fullscreen = 0` (janelas novas não herdam o estado maximizado da janela anterior)
 
 ## Instalação
 
