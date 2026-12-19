@@ -40,8 +40,8 @@ hl.on("window.fullscreen", function(window)
   end
 end)
 
--- Newly opened floating windows inherit KDE-style maximize if another window
--- on the same workspace is already KDE-maximized (each remains independent).
+-- Newly opened floating windows inherit KDE-style maximize if another floating
+-- window on the same workspace is already KDE-maximized (each remains independent).
 hl.on("window.open", function(window)
   if not window or not window.floating or not window.address or not window.workspace then
     return
@@ -51,8 +51,8 @@ hl.on("window.open", function(window)
     return
   end
   for _, other in ipairs(hl.get_workspace_windows(tostring(ws_id))) do
-    if other.address ~= window.address and is_kde_maximized(other.address) then
-      hl.exec_cmd(string.format("sh -c 'sleep 0.08; %q %q'", kde_max_cmd, window.address))
+    if other.address ~= window.address and other.floating and is_kde_maximized(other.address) then
+      hl.exec_cmd(kde_max_cmd .. " " .. window.address)
       return
     end
   end
