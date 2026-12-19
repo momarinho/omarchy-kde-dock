@@ -25,10 +25,10 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 
 ## Instalação
 
-Clone o repositório **sempre** para a pasta `~/.config/omarchy/plugins/mateus.dock` (mesmo que o nome do repo mude, troque apenas a URL):
+Clone o repositório **sempre** para a pasta `~/.config/omarchy/plugins/mateus.dock` (para corresponder ao `id` no `manifest.json`):
 
 ```bash
-git clone https://github.com/momarinho/mateus.dock.git ~/.config/omarchy/plugins/mateus.dock
+git clone https://github.com/momarinho/omarchy-kde-dock.git ~/.config/omarchy/plugins/mateus.dock
 omarchy-restart-shell
 ```
 
@@ -47,9 +47,9 @@ git -C ~/.config/omarchy/plugins/mateus.dock pull
 omarchy-restart-shell
 ```
 
-*(Se o repositório for renomeado no GitHub, atualize o remote local uma vez com:)*
+*(Em instalações antigas que ainda apontam para o nome anterior do repositório, atualize o remote uma vez com:)*
 ```bash
-git -C ~/.config/omarchy/plugins/mateus.dock remote set-url origin https://github.com/momarinho/<NOVO-NOME>.git
+git -C ~/.config/omarchy/plugins/mateus.dock remote set-url origin https://github.com/momarinho/omarchy-kde-dock.git
 ```
 
 ## Scripts de teste
