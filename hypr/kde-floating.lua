@@ -19,3 +19,13 @@ hl.config({
     },
   },
 })
+
+-- Intercept native maximize (fullscreen == 1) on floating windows and convert it
+-- to a KDE-style resize maximize (fullscreen == 0) so the titlebar button (□),
+-- double-click, and Super+Alt+F all keep windows maximized behind new windows.
+local kde_max_cmd = (os.getenv("HOME") or "") .. "/.local/bin/kde-maximize"
+hl.on("window.fullscreen", function(window)
+  if window and window.floating and (window.fullscreen or 0) == 1 and window.address then
+    hl.exec_cmd(kde_max_cmd .. " " .. window.address)
+  end
+end)

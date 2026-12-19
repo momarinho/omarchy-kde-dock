@@ -10,22 +10,47 @@ STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/kde-maximize"
 TOLERANCE=8
 mkdir -p "$STATE_DIR"
 
+read_win() {
+  local addr="$1"
+  if [[ -n "$addr" ]]; then
+    hyprctl clients -j | jq -c --arg a "$addr" 'first(.[] | select(.address == $a)) // empty'
+  else
+    hyprctl activewindow -j
+  fi
+}
+
 ADDR="${1:-}"
-if [[ -n "$ADDR" ]]; then
-  [[ "$ADDR" == 0x* ]] || ADDR="0x$ADDR"
-  WIN_JSON="$(hyprctl clients -j | jq -c --arg a "$ADDR" 'first(.[] | select(.address == $a)) // empty')"
-else
-  WIN_JSON="$(hyprctl activewindow -j)"
+if [[ -n "$ADDR" ]] && [[ "$ADDR" != 0x* ]]; then
+  ADDR="0x$ADDR"
 fi
 
+WIN_JSON="$(read_win "$ADDR")"
 if [[ -z "$WIN_JSON" ]] || [[ "$(jq -r '.address // empty' <<< "$WIN_JSON")" == "" ]]; then
   exit 0
 fi
 
 ADDR="$(jq -r '.address' <<< "$WIN_JSON")"
+STATE_FILE="$STATE_DIR/${ADDR}.json"
+FULLSCREEN="$(jq -r '.fullscreen // 0' <<< "$WIN_JSON")"
+WAS_FULLSCREEN=0
+
+# Leave native maximized/fullscreen first so resize applies cleanly and we can
+# read the window's true pre-maximize floating geometry.
+if (( FULLSCREEN == 1 )); then
+  WAS_FULLSCREEN=1
+  hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"address:$ADDR\" })" >/dev/null
+  sleep 0.08
+  WIN_JSON="$(read_win "$ADDR")"
+  if [[ -z "$WIN_JSON" ]]; then
+    exit 0
+  fi
+elif (( FULLSCREEN >= 2 )); then
+  # Leave true fullscreen (e.g. F11 video/game) untouched.
+  exit 0
+fi
+
 MON_ID="$(jq -r '.monitor' <<< "$WIN_JSON")"
 FLOATING="$(jq -r '.floating' <<< "$WIN_JSON")"
-FULLSCREEN="$(jq -r '.fullscreen // 0' <<< "$WIN_JSON")"
 WX="$(jq -r '.at[0]' <<< "$WIN_JSON")"
 WY="$(jq -r '.at[1]' <<< "$WIN_JSON")"
 WW="$(jq -r '.size[0]' <<< "$WIN_JSON")"
@@ -36,8 +61,6 @@ if [[ -z "$MON_JSON" ]]; then
   exit 0
 fi
 
-# Calculate usable work area in logical coordinates (accounting for scale,
-# transform, and reserved zones for bar + dock).
 read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r '
   (.scale // 1) as $s |
   (if ($s > 0) then $s else 1 end) as $scale |
@@ -76,16 +99,9 @@ apply_geom() {
   hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false, $target })" >/dev/null
 }
 
-# Leave native maximized/fullscreen first so resize applies cleanly.
-if (( FULLSCREEN != 0 )); then
-  hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"address:$ADDR\" })" >/dev/null
-fi
-
 if [[ "$FLOATING" != "true" ]]; then
   hyprctl dispatch "hl.dsp.window.float({ action = \"on\", window = \"address:$ADDR\" })" >/dev/null
 fi
-
-STATE_FILE="$STATE_DIR/${ADDR}.json"
 
 abs_diff() {
   local d=$(( $1 - $2 ))
@@ -93,11 +109,15 @@ abs_diff() {
   echo "$d"
 }
 
-if [[ -f "$STATE_FILE" ]] \
-  && (( $(abs_diff "$WX" "$TX") <= TOLERANCE )) \
+IS_AT_MAX=0
+if (( $(abs_diff "$WX" "$TX") <= TOLERANCE )) \
   && (( $(abs_diff "$WY" "$TY") <= TOLERANCE )) \
   && (( $(abs_diff "$WW" "$TW") <= TOLERANCE )) \
   && (( $(abs_diff "$WH" "$TH") <= TOLERANCE )); then
+  IS_AT_MAX=1
+fi
+
+if [[ -f "$STATE_FILE" ]] && (( IS_AT_MAX || WAS_FULLSCREEN )); then
   read -r PX PY PW PH < <(jq -r '"\(.x) \(.y) \(.w) \(.h)"' "$STATE_FILE")
   rm -f "$STATE_FILE"
   apply_geom "$PX" "$PY" "$PW" "$PH"

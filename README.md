@@ -21,10 +21,7 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 ### Preset opcional para Hyprland (`hypr/kde-floating.lua` + `scripts/kde-maximize`)
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
-- `scripts/kde-maximize` (instalado em `~/.local/bin/kde-maximize`): maximizar estilo KDE por redimensionamento (`hyprctl` + `jq`), lendo `monitor.reserved` (barra + dock) e `hyprbars`, **sem usar `fullscreen = 1`** — respeita barra + dock em qualquer borda/escala, mantém barras de título e não sofre com `unmaximize_others()`. Exemplo de atalho sem conflito em `~/.config/hypr/bindings.lua`:
-  ```lua
-  o.rebind("SUPER + ALT + F", "Maximize window (KDE-style)", "kde-maximize")
-  ```
+- `scripts/kde-maximize` (instalado em `~/.local/bin/kde-maximize`) + hook `window.fullscreen` em `hypr/kde-floating.lua`: intercepta o maximizar nativo (`fullscreen == 1`) em janelas *floating* (botão `□` da barra de título, duplo clique e `Super + Alt + F`) e converte automaticamente em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0` — sem precisar remapear atalho, respeita barra + dock em qualquer borda/escala e não sofre com `unmaximize_others()`.
 
 ## Instalação
 
