@@ -21,7 +21,7 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 ### Preset opcional para Hyprland (`hypr/kde-floating.lua` + `scripts/kde-maximize`)
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
-- `scripts/kde-maximize` (instalado em `~/.local/bin/kde-maximize`) + hooks `window.fullscreen` / `window.open` / `window.destroy` em `hypr/kde-floating.lua`: intercepta o maximizar nativo (`fullscreen == 1`) em janelas *floating* (botão `□`, duplo clique e `Super + Alt + F`) e converte automaticamente em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0` — sem precisar remapear atalho, respeita barra + dock em qualquer borda/escala, não sofre com `unmaximize_others()`, e novas janelas abertas sobre uma maximizada herdam o maximizado de forma independente.
+- `scripts/kde-maximize` (instalado em `~/.local/bin/kde-maximize`) + hooks `window.fullscreen` / `window.destroy` em `hypr/kde-floating.lua`: intercepta o maximizar nativo (`fullscreen == 1`) em janelas *floating* (botão `□`, duplo clique e `Super + Alt + F`) e converte automaticamente em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0` — sem precisar remapear atalho, respeita barra + dock em qualquer borda/escala e não sofre com `unmaximize_others()` (janelas novas abrem no tamanho normal sem forçar maximizar por surpresa).
 
 ## Instalação
 
