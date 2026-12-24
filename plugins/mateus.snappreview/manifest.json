@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "mateus.snappreview",
+  "name": "KDE Drag Snap Preview",
+  "version": "1.0.0",
+  "author": "mateus",
+  "description": "Translucent KDE-style edge and corner snap preview while dragging windows with SUPER",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "SnapPreview.qml"
+  }
+}

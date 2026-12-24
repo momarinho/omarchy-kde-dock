@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# KDE-style drag-to-edge snap helper for Hyprland floating windows.
+# Invoked when a SUPER+drag (mouse:272) finishes; snaps to half, quarter, or max
+# if the pointer ended near an edge or corner of the monitor under the cursor.
+
+EDGE=20
+CORNER=150
+
+WIN_JSON="$(hyprctl activewindow -j)"
+if [[ -z "$WIN_JSON" ]] || [[ "$(jq -r '.address // empty' <<< "$WIN_JSON")" == "" ]]; then
+  exit 0
+fi
+
+FLOATING="$(jq -r '.floating // false' <<< "$WIN_JSON")"
+FULLSCREEN="$(jq -r '.fullscreen // 0' <<< "$WIN_JSON")"
+ADDR="$(jq -r '.address' <<< "$WIN_JSON")"
+
+[[ "$FLOATING" == "true" ]] || exit 0
+(( FULLSCREEN < 2 )) || exit 0
+
+# Only snap normal workspace windows (leave special:* dropdowns alone).
+WS_ID="$(jq -r '.workspace.id // -1' <<< "$WIN_JSON")"
+[[ "$WS_ID" =~ ^[0-9]+$ ]] && (( WS_ID >= 1 )) || exit 0
+
+CURSOR_RAW="$(hyprctl cursorpos)"
+CX="${CURSOR_RAW%%,*}"
+CY="${CURSOR_RAW#*, }"
+CX="$(tr -d ' ' <<< "$CX")"
+CY="$(tr -d ' ' <<< "$CY")"
+[[ "$CX" =~ ^-?[0-9]+$ && "$CY" =~ ^-?[0-9]+$ ]] || exit 0
+
+MON_JSON="$(hyprctl monitors -j | jq -c --argjson cx "$CX" --argjson cy "$CY" '
+  first(.[] |
+    (.scale // 1) as $s |
+    (if ($s > 0) then $s else 1 end) as $scale |
+    ((.width / $scale) | floor) as $lw |
+    ((.height / $scale) | floor) as $lh |
+    (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
+    (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
+    select($cx >= .x and $cx < (.x + $w) and $cy >= .y and $cy < (.y + $h))
+  ) // empty
+')"
+[[ -n "$MON_JSON" ]] || exit 0
+
+read -r MX MY MW MH R_TOP R_BOTTOM < <(jq -r '
+  (.scale // 1) as $s |
+  (if ($s > 0) then $s else 1 end) as $scale |
+  ((.width / $scale) | floor) as $lw |
+  ((.height / $scale) | floor) as $lh |
+  (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
+  (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
+  (.reserved // [0, 0, 0, 0]) as $r |
+  "\(.x // 0) \(.y // 0) \($w) \($h) \($r[1] // 0) \($r[3] // 0)"
+' <<< "$MON_JSON")
+
+LX=$((CX - MX))
+LY=$((CY - MY))
+TOP_LIMIT=$((R_TOP + EDGE))
+BOTTOM_LIMIT=$((MH - R_BOTTOM - EDGE))
+
+ZONE=""
+if (( LX <= EDGE )); then
+  if (( LY <= R_TOP + CORNER )); then
+    ZONE="snap-top_left"
+  elif (( LY >= MH - R_BOTTOM - CORNER )); then
+    ZONE="snap-bottom_left"
+  else
+    ZONE="snap-left"
+  fi
+elif (( LX >= MW - EDGE )); then
+  if (( LY <= R_TOP + CORNER )); then
+    ZONE="snap-top_right"
+  elif (( LY >= MH - R_BOTTOM - CORNER )); then
+    ZONE="snap-bottom_right"
+  else
+    ZONE="snap-right"
+  fi
+elif (( LY <= TOP_LIMIT )); then
+  ZONE="snap-max"
+fi
+
+[[ -n "$ZONE" ]] || exit 0
+
+exec "${HOME}/.local/bin/kde-quicktile" "$ZONE" "$ADDR"

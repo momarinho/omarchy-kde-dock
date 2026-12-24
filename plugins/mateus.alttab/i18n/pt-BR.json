@@ -1,0 +1,8 @@
+{
+  "title": "Trocar janela",
+  "empty": "Nenhuma janela aberta",
+  "minimized": "Minimizada",
+  "dropdown": "▾ %1",
+  "workspace": "WS %1",
+  "hint": "Tab alterna · Setas movem · Enter ativa · Esc cancela"
+}

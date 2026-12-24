@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# KDE-style keyboard Quick Tile for Hyprland floating windows.
+# Supports left/right/up/down with halves, quarters, maximize, restore, and center.
+# Shares state with ~/.local/bin/kde-maximize so maximize/tile/restore interoperate.
+# Tracks logical snap state + actual post-clamp geometry so apps with minimum sizes
+# (e.g. Zen, Chromium, Electron) keep snapping cleanly without losing original size.
+
+DIR="${1:-}"
+ADDR="${2:-}"
+
+case "$DIR" in
+  left|right|up|down|snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right) ;;
+  *)
+    echo "Usage: kde-quicktile <left|right|up|down|snap-*> [window-address]" >&2
+    exit 1
+    ;;
+esac
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/kde-maximize"
+TOLERANCE=12
+mkdir -p "$STATE_DIR"
+
+read_win() {
+  local addr="$1"
+  if [[ -n "$addr" ]]; then
+    hyprctl clients -j | jq -c --arg a "$addr" 'first(.[] | select(.address == $a)) // empty'
+  else
+    hyprctl activewindow -j
+  fi
+}
+
+if [[ -n "$ADDR" ]] && [[ "$ADDR" != 0x* ]]; then
+  ADDR="0x$ADDR"
+fi
+
+WIN_JSON="$(read_win "$ADDR")"
+if [[ -z "$WIN_JSON" ]] || [[ "$(jq -r '.address // empty' <<< "$WIN_JSON")" == "" ]]; then
+  exit 0
+fi
+
+ADDR="$(jq -r '.address' <<< "$WIN_JSON")"
+STATE_FILE="$STATE_DIR/${ADDR}.json"
+FULLSCREEN="$(jq -r '.fullscreen // 0' <<< "$WIN_JSON")"
+
+if (( FULLSCREEN >= 2 )); then
+  # Leave true fullscreen (e.g. F11 video/game) untouched.
+  exit 0
+elif (( FULLSCREEN == 1 )); then
+  hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"unset\", window = \"address:$ADDR\" })" >/dev/null
+  sleep 0.08
+  WIN_JSON="$(read_win "$ADDR")"
+  [[ -n "$WIN_JSON" ]] || exit 0
+fi
+
+MON_ID="$(jq -r '.monitor' <<< "$WIN_JSON")"
+FLOATING="$(jq -r '.floating' <<< "$WIN_JSON")"
+WX="$(jq -r '.at[0]' <<< "$WIN_JSON")"
+WY="$(jq -r '.at[1]' <<< "$WIN_JSON")"
+WW="$(jq -r '.size[0]' <<< "$WIN_JSON")"
+WH="$(jq -r '.size[1]' <<< "$WIN_JSON")"
+
+MON_JSON="$(hyprctl monitors -j | jq -c --argjson id "$MON_ID" 'first(.[] | select(.id == $id)) // empty')"
+[[ -n "$MON_JSON" ]] || exit 0
+
+read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r '
+  (.scale // 1) as $s |
+  (if ($s > 0) then $s else 1 end) as $scale |
+  ((.width / $scale) | floor) as $lw |
+  ((.height / $scale) | floor) as $lh |
+  (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
+  (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
+  (.reserved // [0, 0, 0, 0]) as $r |
+  "\((.x // 0) + ($r[0] // 0)) \((.y // 0) + ($r[1] // 0)) \($w - ($r[0] // 0) - ($r[2] // 0)) \($h - ($r[1] // 0) - ($r[3] // 0))"
+' <<< "$MON_JSON")
+
+BORDER="$(hyprctl getoption general:border_size -j 2>/dev/null | jq -r '.int // 0')"
+HAS_TITLEBAR=0
+if hyprctl plugin list -j 2>/dev/null | jq -e 'any(.[]?; .name == "hyprbars")' >/dev/null 2>&1; then
+  if jq -e '(.tags // []) | any(test("^omarchy-titlebar\\*?$"))' <<< "$WIN_JSON" >/dev/null 2>&1; then
+    HAS_TITLEBAR=1
+  fi
+fi
+
+BAR_H=0
+if (( HAS_TITLEBAR )); then
+  BAR_H="$(hyprctl getoption plugin:hyprbars:bar_height -j 2>/dev/null | jq -r '.int // 30')"
+fi
+
+LW=$((AREA_W / 2))
+RW=$((AREA_W - LW))
+TH_HALF=$((AREA_H / 2))
+BH_HALF=$((AREA_H - TH_HALF))
+
+box_geom() {
+  local bx="$1" by="$2" bw="$3" bh="$4"
+  local x=$((bx + BORDER))
+  local y=$((by + BAR_H + BORDER))
+  local w=$((bw - BORDER * 2))
+  local h=$((bh - BAR_H - BORDER * 2))
+  (( w < 100 )) && w=100
+  (( h < 100 )) && h=100
+  echo "$x $y $w $h"
+}
+
+abs_diff() {
+  local d=$(( $1 - $2 ))
+  (( d < 0 )) && d=$(( -d ))
+  echo "$d"
+}
+
+matches() {
+  local tx="$1" ty="$2" tw="$3" th="$4"
+  (( $(abs_diff "$WX" "$tx") <= TOLERANCE )) \
+    && (( $(abs_diff "$WY" "$ty") <= TOLERANCE )) \
+    && (( $(abs_diff "$WW" "$tw") <= TOLERANCE )) \
+    && (( $(abs_diff "$WH" "$th") <= TOLERANCE ))
+}
+
+read -r MAX_X MAX_Y MAX_W MAX_H < <(box_geom "$AREA_X" "$AREA_Y" "$AREA_W" "$AREA_H")
+read -r L_X L_Y L_W L_H < <(box_geom "$AREA_X" "$AREA_Y" "$LW" "$AREA_H")
+read -r R_X R_Y R_W R_H < <(box_geom "$((AREA_X + LW))" "$AREA_Y" "$RW" "$AREA_H")
+read -r TL_X TL_Y TL_W TL_H < <(box_geom "$AREA_X" "$AREA_Y" "$LW" "$TH_HALF")
+read -r BL_X BL_Y BL_W BL_H < <(box_geom "$AREA_X" "$((AREA_Y + TH_HALF))" "$LW" "$BH_HALF")
+read -r TR_X TR_Y TR_W TR_H < <(box_geom "$((AREA_X + LW))" "$AREA_Y" "$RW" "$TH_HALF")
+read -r BR_X BR_Y BR_W BR_H < <(box_geom "$((AREA_X + LW))" "$((AREA_Y + TH_HALF))" "$RW" "$BH_HALF")
+
+CUR="normal"
+ORIG_X="$WX"
+ORIG_Y="$WY"
+ORIG_W="$WW"
+ORIG_H="$WH"
+
+# Prefer stored logical snap state if the window is still at its last applied geometry.
+if [[ -f "$STATE_FILE" ]]; then
+  read -r S_OX S_OY S_OW S_OH S_SNAP S_AX S_AY S_AW S_AH S_MON < <(
+    jq -r '[(.x // 0), (.y // 0), (.w // 0), (.h // 0), (.snap // ""), (.applied_x // -99999), (.applied_y // -99999), (.applied_w // -1), (.applied_h // -1), (.mon // -1)] | @tsv' "$STATE_FILE"
+  )
+  if [[ -n "$S_SNAP" ]] && [[ "$S_MON" == "$MON_ID" ]] && matches "$S_AX" "$S_AY" "$S_AW" "$S_AH"; then
+    CUR="$S_SNAP"
+    ORIG_X="$S_OX"
+    ORIG_Y="$S_OY"
+    ORIG_W="$S_OW"
+    ORIG_H="$S_OH"
+  elif matches "$MAX_X" "$MAX_Y" "$MAX_W" "$MAX_H"; then
+    CUR="max"
+    ORIG_X="$S_OX"
+    ORIG_Y="$S_OY"
+    ORIG_W="$S_OW"
+    ORIG_H="$S_OH"
+  fi
+fi
+
+# Fallback to box matching if state didn't match (e.g. window moved/snapped manually or by kde-maximize).
+if [[ "$CUR" == "normal" ]]; then
+  if matches "$MAX_X" "$MAX_Y" "$MAX_W" "$MAX_H"; then
+    CUR="max"
+  elif matches "$L_X" "$L_Y" "$L_W" "$L_H"; then
+    CUR="left"
+  elif matches "$R_X" "$R_Y" "$R_W" "$R_H"; then
+    CUR="right"
+  elif matches "$TL_X" "$TL_Y" "$TL_W" "$TL_H"; then
+    CUR="top_left"
+  elif matches "$BL_X" "$BL_Y" "$BL_W" "$BL_H"; then
+    CUR="bottom_left"
+  elif matches "$TR_X" "$TR_Y" "$TR_W" "$TR_H"; then
+    CUR="top_right"
+  elif matches "$BR_X" "$BR_Y" "$BR_W" "$BR_H"; then
+    CUR="bottom_right"
+  fi
+fi
+
+TARGET=""
+case "$DIR" in
+  snap-*)
+    TARGET="${DIR#snap-}"
+    ;;
+  left)
+    case "$CUR" in
+      top_right) TARGET="top_left" ;;
+      bottom_right) TARGET="bottom_left" ;;
+      *) TARGET="left" ;;
+    esac
+    ;;
+  right)
+    case "$CUR" in
+      top_left) TARGET="top_right" ;;
+      bottom_left) TARGET="bottom_right" ;;
+      *) TARGET="right" ;;
+    esac
+    ;;
+  up)
+    case "$CUR" in
+      left) TARGET="top_left" ;;
+      right) TARGET="top_right" ;;
+      bottom_left) TARGET="left" ;;
+      bottom_right) TARGET="right" ;;
+      *) TARGET="max" ;;
+    esac
+    ;;
+  down)
+    case "$CUR" in
+      top_left) TARGET="left" ;;
+      top_right) TARGET="right" ;;
+      left) TARGET="bottom_left" ;;
+      right) TARGET="bottom_right" ;;
+      *) TARGET="restore_or_center" ;;
+    esac
+    ;;
+esac
+
+apply_geom() {
+  local x="$1" y="$2" w="$3" h="$4"
+  local target="window = \"address:$ADDR\""
+  hyprctl dispatch "hl.dsp.window.resize({ x = $w, y = $h, relative = false, $target })" >/dev/null
+  hyprctl dispatch "hl.dsp.window.move({ x = $x, y = $y, relative = false, $target })" >/dev/null
+}
+
+if [[ "$FLOATING" != "true" ]]; then
+  hyprctl dispatch "hl.dsp.window.float({ action = \"on\", window = \"address:$ADDR\" })" >/dev/null
+fi
+
+if [[ "$TARGET" == "restore_or_center" ]]; then
+  if [[ -f "$STATE_FILE" ]]; then
+    read -r PX PY PW PH < <(jq -r '"\(.x) \(.y) \(.w) \(.h)"' "$STATE_FILE")
+    rm -f "$STATE_FILE"
+    apply_geom "$PX" "$PY" "$PW" "$PH"
+  else
+    CW="$WW"
+    CH="$WH"
+    MAX_CW=$((AREA_W - BORDER * 2))
+    MAX_CH=$((AREA_H - BAR_H - BORDER * 2))
+    (( CW > MAX_CW )) && CW="$MAX_CW"
+    (( CH > MAX_CH )) && CH="$MAX_CH"
+    CX=$((AREA_X + (AREA_W - CW) / 2))
+    CY=$((AREA_Y + BAR_H + (AREA_H - BAR_H - CH) / 2))
+    apply_geom "$CX" "$CY" "$CW" "$CH"
+  fi
+  exit 0
+fi
+
+case "$TARGET" in
+  max) read -r TX TY TW TH <<< "$MAX_X $MAX_Y $MAX_W $MAX_H" ;;
+  left) read -r TX TY TW TH <<< "$L_X $L_Y $L_W $L_H" ;;
+  right) read -r TX TY TW TH <<< "$R_X $R_Y $R_W $R_H" ;;
+  top_left) read -r TX TY TW TH <<< "$TL_X $TL_Y $TL_W $TL_H" ;;
+  bottom_left) read -r TX TY TW TH <<< "$BL_X $BL_Y $BL_W $BL_H" ;;
+  top_right) read -r TX TY TW TH <<< "$TR_X $TR_Y $TR_W $TR_H" ;;
+  bottom_right) read -r TX TY TW TH <<< "$BR_X $BR_Y $BR_W $BR_H" ;;
+esac
+
+apply_geom "$TX" "$TY" "$TW" "$TH"
+
+# Read back actual post-clamp geometry so apps with minimum sizes (Zen/Electron)
+# keep the logical snap state and never lose the original floating geometry.
+sleep 0.05
+AFTER_JSON="$(read_win "$ADDR")"
+if [[ -n "$AFTER_JSON" ]]; then
+  read -r AX AY AW AH < <(jq -r '"\(.at[0]) \(.at[1]) \(.size[0]) \(.size[1])"' <<< "$AFTER_JSON")
+else
+  AX="$TX"; AY="$TY"; AW="$TW"; AH="$TH"
+fi
+
+jq -cn \
+  --argjson x "$ORIG_X" --argjson y "$ORIG_Y" --argjson w "$ORIG_W" --argjson h "$ORIG_H" \
+  --arg snap "$TARGET" \
+  --argjson ax "$AX" --argjson ay "$AY" --argjson aw "$AW" --argjson ah "$AH" \
+  --argjson mon "$MON_ID" \
+  '{x: $x, y: $y, w: $w, h: $h, snap: $snap, applied_x: $ax, applied_y: $ay, applied_w: $aw, applied_h: $ah, mon: $mon}' \
+  > "$STATE_FILE"

@@ -1,0 +1,8 @@
+{
+  "title": "Switch Window",
+  "empty": "No open windows",
+  "minimized": "Minimized",
+  "dropdown": "▾ %1",
+  "workspace": "WS %1",
+  "hint": "Tab cycle · Arrows move · Enter switch · Esc cancel"
+}

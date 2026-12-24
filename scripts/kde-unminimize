@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Restore the most recently focused minimized window from special:minimized
+# to the currently focused workspace, matching Omarchy dock's restore behavior.
+
+WS_ID="$(hyprctl monitors -j | jq -r 'first(.[] | select(.focused == true) | .activeWorkspace.id) // empty')"
+[[ "$WS_ID" =~ ^[0-9]+$ ]] || exit 0
+
+WIN_JSON="$(hyprctl clients -j | jq -c '
+  [ .[] | select(.workspace.name == "special:minimized") ]
+  | sort_by(.focusHistoryID // 999999)
+  | first // empty
+')"
+
+[[ -n "$WIN_JSON" ]] || exit 0
+
+ADDR="$(jq -r '.address // empty' <<< "$WIN_JSON")"
+[[ -n "$ADDR" ]] || exit 0
+
+TARGET="window = \"address:$ADDR\""
+
+# Remove stale omarchy-minimized-from-* tags.
+while read -r tag; do
+  [[ "$tag" =~ ^omarchy-minimized-from-[0-9]+$ ]] || continue
+  hyprctl dispatch "hl.dsp.window.tag({ tag = \"-$tag\", $TARGET })" >/dev/null
+done < <(jq -r '(.tags // [])[]' <<< "$WIN_JSON")
+
+hyprctl dispatch "hl.dsp.window.move({ workspace = \"$WS_ID\", $TARGET })" >/dev/null
+hyprctl dispatch "hl.dsp.focus({ $TARGET })" >/dev/null
+
+# Raise restored floating window to top without moving the pointer.
+if [[ "$(jq -r '.floating // false' <<< "$WIN_JSON")" == "true" ]]; then
+  hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", $TARGET })" >/dev/null
+fi

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "mateus.alttab",
+  "name": "KDE Alt+Tab Switcher",
+  "version": "1.0.0",
+  "author": "mateus",
+  "description": "KDE-style MRU visual window switcher with live thumbnails, icons, and minimized window support",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "AltTab.qml"
+  }
+}

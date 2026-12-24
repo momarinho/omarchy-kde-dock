@@ -18,10 +18,33 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `×` / clique do meio para fechar, fallback para minimizadas e toggle no menu).
 - **Menu Layout sempre atualizado** por monitor e traduções (`en`, `pt-BR`, `pt`) seguindo `Commons.I18n.language`.
 
-### Preset opcional para Hyprland (`hypr/kde-floating.lua` + `scripts/kde-maximize`)
+### Preset opcional para Hyprland (`hypr/` + `scripts/` + `plugins/`)
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
-- `scripts/kde-maximize` (instalado em `~/.local/bin/kde-maximize`) + hooks `window.fullscreen` / `window.destroy` em `hypr/kde-floating.lua`: intercepta o maximizar nativo (`fullscreen == 1`) em janelas *floating* (botão `□`, duplo clique e `Super + Alt + F`) e converte automaticamente em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0` — sem precisar remapear atalho, respeita barra + dock em qualquer borda/escala e não sofre com `unmaximize_others()` (janelas novas abrem no tamanho normal sem forçar maximizar por surpresa).
+- `scripts/kde-maximize` + `hypr/kde-floating.lua`: intercepta maximizar nativo (`fullscreen == 1`) em janelas *floating* e converte em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0`.
+- `scripts/kde-quicktile`: Quick Tile por teclado (`left|right|up|down`) e direto (`snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right`), respeitando escala mista, `reserved`, `border_size`, `hyprbars` e clamp de tamanho mínimo (`applied_x/y/w/h`).
+- `scripts/kde-edgesnap`: snap de arraste com `SUPER + LMB` detectando bordas (`EDGE=20px`) e cantos (`CORNER=150px`). *(Limitação do Hyprland 0.57.2: não há evento Lua de início/fim do drag nativo pela barra `hyprbars`.)*
+- `scripts/kde-unminimize`: restaura a janela mais recentemente focada de `special:minimized` para o workspace ativo.
+- `hypr/window-state.lua`: persistência KDE-style (tamanho/posição por `class` em `~/.local/state/hypr-window-state/windows.tsv`, restaurando geometria pré-snap e aplicando cascata `+28px`). **Carregue `require("hypr.window-state")` antes de `require("hypr.kde-floating")`** no `hyprland.lua`.
+- `plugins/mateus.alttab`: switcher visual MRU nativo Quickshell (`ScreencopyView`, fallback com ícone, badges de workspace/minimizada/dropdown, tema Omarchy ao vivo, IPC `next|prev|confirm|cancel`).
+- `plugins/mateus.snappreview`: contorno translúcido click-through (`WlrLayer.Top`, zero CPU parado) sincronizado com `kde-edgesnap`.
+
+> **Nota sobre `Alt_R`:** o auto-confirm do `Alt+Tab` usa apenas `Alt_L` com `release = true` para não interferir no `ALT + Alt_R` (push-to-talk do Superwhisper).
+
+### Atalhos recomendados (`~/.config/hypr/bindings.lua`)
+
+```lua
+local alttab_open = false
+local super_dragging = false
+
+o.rebind("SUPER + LEFT", "Quick tile left", os.getenv("HOME") .. "/.local/bin/kde-quicktile left")
+o.rebind("SUPER + RIGHT", "Quick tile right", os.getenv("HOME") .. "/.local/bin/kde-quicktile right")
+o.rebind("SUPER + UP", "Quick tile up", os.getenv("HOME") .. "/.local/bin/kde-quicktile up")
+o.rebind("SUPER + DOWN", "Quick tile down", os.getenv("HOME") .. "/.local/bin/kde-quicktile down")
+o.bind("SUPER + ALT + M", "Unminimize last window", os.getenv("HOME") .. "/.local/bin/kde-unminimize")
+```
+
+*(Adicione também `general.extend_border_grab_area = 12` e `decoration.dim_inactive = true` em `looknfeel.lua`, e lembre-se de rodar `omarchy restart shell` após habilitar plugins novos pela primeira vez.)*
 
 ## Instalação
 
