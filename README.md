@@ -25,26 +25,13 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - `scripts/kde-quicktile`: Quick Tile por teclado (`left|right|up|down`) e direto (`snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right`), respeitando escala mista, `reserved`, `border_size`, `hyprbars` e clamp de tamanho mínimo (`applied_x/y/w/h`).
 - `scripts/kde-edgesnap`: snap de arraste com `SUPER + LMB` detectando bordas (`EDGE=20px`) e cantos (`CORNER=150px`). *(Limitação do Hyprland 0.57.2: não há evento Lua de início/fim do drag nativo pela barra `hyprbars`.)*
 - `scripts/kde-unminimize`: restaura a janela mais recentemente focada de `special:minimized` para o workspace ativo.
-- `hypr/window-state.lua`: persistência KDE-style (tamanho/posição por `class` em `~/.local/state/hypr-window-state/windows.tsv`, restaurando geometria pré-snap e aplicando cascata `+28px`). **Carregue `require("hypr.window-state")` antes de `require("hypr.kde-floating")`** no `hyprland.lua`.
+- `hypr/window-state.lua`: persistência KDE-style (tamanho/posição por `class` em `~/.local/state/hypr-window-state/windows.tsv`, restaurando geometria pré-snap e aplicando cascata `+28px`). **Deve carregar antes de `require("hypr.kde-floating")` (ou `require("hypr.looknfeel")`) no `hyprland.lua`** — o instalador já garante essa ordem.
 - `plugins/mateus.alttab`: switcher visual MRU nativo Quickshell (`ScreencopyView`, fallback com ícone, badges de workspace/minimizada/dropdown, tema Omarchy ao vivo, IPC `next|prev|confirm|cancel`).
 - `plugins/mateus.snappreview`: contorno translúcido click-through (`WlrLayer.Top`, zero CPU parado) sincronizado com `kde-edgesnap`.
 
 > **Nota sobre `Alt_R`:** o auto-confirm do `Alt+Tab` usa apenas `Alt_L` com `release = true` para não interferir no `ALT + Alt_R` (push-to-talk do Superwhisper).
 
-### Atalhos recomendados (`~/.config/hypr/bindings.lua`)
-
-```lua
-local alttab_open = false
-local super_dragging = false
-
-o.rebind("SUPER + LEFT", "Quick tile left", os.getenv("HOME") .. "/.local/bin/kde-quicktile left")
-o.rebind("SUPER + RIGHT", "Quick tile right", os.getenv("HOME") .. "/.local/bin/kde-quicktile right")
-o.rebind("SUPER + UP", "Quick tile up", os.getenv("HOME") .. "/.local/bin/kde-quicktile up")
-o.rebind("SUPER + DOWN", "Quick tile down", os.getenv("HOME") .. "/.local/bin/kde-quicktile down")
-o.bind("SUPER + ALT + M", "Unminimize last window", os.getenv("HOME") .. "/.local/bin/kde-unminimize")
-```
-
-*(Adicione também `general.extend_border_grab_area = 12` e `decoration.dim_inactive = true` em `looknfeel.lua`, e lembre-se de rodar `omarchy restart shell` após habilitar plugins novos pela primeira vez.)*
+---
 
 ## Instalação
 
@@ -52,28 +39,121 @@ Clone o repositório **sempre** para a pasta `~/.config/omarchy/plugins/mateus.d
 
 ```bash
 git clone https://github.com/momarinho/omarchy-kde-dock.git ~/.config/omarchy/plugins/mateus.dock
-omarchy-restart-shell
+omarchy restart shell
 ```
 
 ### Instalar o preset opcional do Hyprland
 
+**Automático (recomendado para instalar tudo de uma vez):**
 ```bash
-~/.config/omarchy/plugins/mateus.dock/scripts/install-kde-floating.sh
+~/.config/omarchy/plugins/mateus.dock/scripts/install-kde-floating.sh --all
 ```
 
-*(Ou copie manualmente [`hypr/kde-floating.lua`](hypr/kde-floating.lua) para `~/.config/hypr/kde-floating.lua`, adicione `require("hypr.kde-floating")` ao `~/.config/hypr/hyprland.lua` e rode `hyprctl reload`.)*
+O instalador aceita flags individuais (todas idempotentes e criando backup `.bak.*` antes de editar):
 
-## Atualização
+| Flag | O que faz |
+|---|---|
+| *(sem flags)* | Copia `window-state.lua`, `kde-floating.lua`, scripts em `~/.local/bin/`, plugins `mateus.{alttab,snappreview}` e ordena os `require()` no `hyprland.lua` |
+| `--with-bindings` | Adiciona/atualiza o bloco de atalhos marcado (`-- BEGIN/END omarchy-kde-dock bindings`) em `~/.config/hypr/bindings.lua` *(pula com aviso se já houver atalhos manuais para evitar duplicação)* |
+| `--with-looknfeel` | Adiciona/atualiza `extend_border_grab_area = 12` e `dim_inactive = true` (`dim_strength = 0.12`) em `~/.config/hypr/looknfeel.lua` |
+| `--floating-default` | Executa `omarchy hyprland workspace layout default floating` |
+| `--enable-plugins` | Habilita `mateus.alttab` e `mateus.snappreview` e executa `omarchy restart shell` |
+| `--all` | Ativa todas as opções acima |
+
+---
+
+## Atualização em outro PC
+
+Se o outro PC já tinha apenas a dock (ou uma versão antiga do preset), basta rodar:
 
 ```bash
+# Só se o remote ainda estiver com o nome antigo:
+# git -C ~/.config/omarchy/plugins/mateus.dock remote set-url origin https://github.com/momarinho/omarchy-kde-dock.git
+
 git -C ~/.config/omarchy/plugins/mateus.dock pull
-omarchy-restart-shell
+~/.config/omarchy/plugins/mateus.dock/scripts/install-kde-floating.sh --all
 ```
 
-*(Em instalações antigas que ainda apontam para o nome anterior do repositório, atualize o remote uma vez com:)*
+Depois valide:
 ```bash
-git -C ~/.config/omarchy/plugins/mateus.dock remote set-url origin https://github.com/momarinho/omarchy-kde-dock.git
+hyprctl reload && hyprctl configerrors
 ```
+Se `configerrors` vier vazio, está tudo pronto.
+
+> **Se o `bindings.lua` já tiver os atalhos antigos manualmente:** o `--with-bindings` não vai sobrescrever nem duplicar; basta confirmar ou substituir manualmente pelo trecho abaixo.
+
+---
+
+### Atalhos manuais (`~/.config/hypr/bindings.lua`)
+
+Caso prefira não usar `--with-bindings`:
+
+```lua
+-- BEGIN omarchy-kde-dock bindings
+-- KDE-style Quick Tile (substitui foco direcional nas setas).
+o.rebind("SUPER + LEFT", "Quick Tile left", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile left")
+o.rebind("SUPER + RIGHT", "Quick Tile right", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile right")
+o.rebind("SUPER + UP", "Quick Tile up / maximize", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile up")
+o.rebind("SUPER + DOWN", "Quick Tile down / restore / center", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile down")
+
+-- Restaurar última janela minimizada de special:minimized para o workspace ativo.
+o.bind("SUPER + ALT + M", "Restore last minimized window", (os.getenv("HOME") or "") .. "/.local/bin/kde-unminimize")
+
+-- Alt+Tab visual com troca ao soltar Alt_L (Alt_R fica livre pro Superwhisper).
+local alttab_open = false
+hl.unbind("ALT + TAB")
+hl.unbind("ALT + SHIFT + TAB")
+o.bind("ALT + TAB", "Alt+Tab window switcher (next)", function()
+  alttab_open = true
+  hl.exec_cmd("omarchy-shell mateus.alttab next")
+end)
+o.bind("ALT + SHIFT + TAB", "Alt+Tab window switcher (previous)", function()
+  alttab_open = true
+  hl.exec_cmd("omarchy-shell mateus.alttab prev")
+end)
+o.bind("Alt_L", "Alt+Tab switch on release", function()
+  if alttab_open then
+    alttab_open = false
+    hl.exec_cmd("omarchy-shell mateus.alttab confirm")
+  end
+end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })
+
+-- Preview translúcido + edge snap ao arrastar com SUPER + botão esquerdo.
+local super_dragging = false
+hl.bind("SUPER + mouse:272", function()
+  super_dragging = true
+  hl.exec_cmd("omarchy-shell mateus.snappreview start")
+end, { transparent = true, non_consuming = true })
+hl.bind("mouse:272", function()
+  if super_dragging then
+    super_dragging = false
+    hl.exec_cmd("omarchy-shell mateus.snappreview stop; " .. (os.getenv("HOME") or "") .. "/.local/bin/kde-edgesnap")
+  end
+end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })
+-- END omarchy-kde-dock bindings
+```
+
+### Look'n'feel opcional (`~/.config/hypr/looknfeel.lua`)
+
+```lua
+-- BEGIN omarchy-kde-dock looknfeel
+hl.config({
+  general = { extend_border_grab_area = 12 },
+  decoration = { dim_inactive = true, dim_strength = 0.12 },
+})
+-- END omarchy-kde-dock looknfeel
+```
+
+### Ordem no `~/.config/hypr/hyprland.lua`
+
+Se editar manualmente, mantenha `window-state` **antes** de `kde-floating` (ou `looknfeel`) para ler a geometria pré-snap antes da limpeza em `window.destroy`:
+
+```lua
+require("hypr.window-state")
+require("hypr.kde-floating")
+```
+
+---
 
 ## Scripts de teste
 
