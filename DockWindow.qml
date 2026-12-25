@@ -145,7 +145,7 @@ PanelWindow {
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus and KDE-style window previews.
   readonly property int popupRoom: Math.max(
-    Style.spacing.popupRowHeight * 11 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2,
+    Style.spacing.popupRowHeight * 13 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2,
     window.windowPreviews ? Math.round(Style.space(window.vertical ? 236 : 184)) + gap * 2 : 0
   )
   // A submenu opens beside the menu, which a vertical dock needs the width for.

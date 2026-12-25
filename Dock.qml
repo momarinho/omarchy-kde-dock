@@ -355,6 +355,13 @@ Item {
     onTriggered: root.flushNoAnimUnsets()
   }
 
+  Timer {
+    id: toplevelRefreshTimer
+    interval: 120
+    repeat: false
+    onTriggered: Hyprland.refreshToplevels()
+  }
+
   // A window the dock brings forward lands on top of the others, focused; a
   // minimized one first comes back to the workspace in front of the user.
   function bringForward(window) {
@@ -401,12 +408,10 @@ Item {
   function togglePinWindow(winData) {
     var addr = root.validAddress(winData)
     if (!addr) return
-    var target = "window = \"address:" + addr + "\""
-    if (!winData.floating) {
-      Hyprland.dispatch("hl.dsp.window.float({ action = \"on\", " + target + " })")
-    }
-    Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
+    var cmd = 'if [ -x "$HOME/.local/bin/kde-pin" ]; then "$HOME/.local/bin/kde-pin" "$1"; else hyprctl dispatch "hl.dsp.window.float({ action = \\"on\\", window = \\"address:$1\\" })" >/dev/null; hyprctl dispatch "hl.dsp.window.pin({ window = \\"address:$1\\" })" >/dev/null; fi'
+    Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(addr))
     Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
   }
 
   function toggleMaximizeWindow(winData) {
@@ -414,6 +419,7 @@ Item {
     if (!addr) return
     var cmd = 'if [ -x "$HOME/.local/bin/kde-maximize" ]; then "$HOME/.local/bin/kde-maximize" "$1"; else hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \\"maximized\\", action = \\"toggle\\", window = \\"address:$1\\" })"; fi'
     Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(addr))
+    toplevelRefreshTimer.restart()
   }
 
   function minimizeWindow(winData) {
@@ -431,6 +437,7 @@ Item {
     }
     Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\", " + target + " })")
     Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
   }
 
   function moveWindowToWorkspace(winData, wsId) {
@@ -443,6 +450,7 @@ Item {
     }
     Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + id + "\", follow = false, " + target + " })")
     Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
   }
 
   function closeWindow(window) {

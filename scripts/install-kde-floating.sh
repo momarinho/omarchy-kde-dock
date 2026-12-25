@@ -66,6 +66,7 @@ backup_file() {
 mkdir -p "$HYPR_DIR" "$BIN_DIR" "$OMARCHY_PLUGINS_DIR"
 
 cp "$PLUGIN_DIR/hypr/kde-floating.lua" "$HYPR_DIR/kde-floating.lua"
+cp "$PLUGIN_DIR/hypr/kde-titlebar.lua" "$HYPR_DIR/kde-titlebar.lua"
 cp "$PLUGIN_DIR/hypr/window-state.lua" "$HYPR_DIR/window-state.lua"
 
 for script in kde-maximize kde-pin kde-quicktile kde-edgesnap kde-unminimize; do
@@ -118,6 +119,19 @@ if not kf_pat.search(text):
     if not text.endswith("\n"):
         text += "\n"
     text += "\n" + kf_line
+
+tb_pat = re.compile(r'^[ \t]*require\("hypr\.kde-titlebar"\)[ \t]*$', re.MULTILINE)
+tg_pat = re.compile(r'^[ \t]*require\("default\.hypr\.toggles"\)[ \t]*$', re.MULTILINE)
+tb_line = 'require("hypr.kde-titlebar")\n'
+if not tb_pat.search(text):
+    tg_m = tg_pat.search(text)
+    if tg_m:
+        end = tg_m.end()
+        text = text[:end] + "\n" + tb_line.rstrip("\n") + text[end:]
+    else:
+        if not text.endswith("\n"):
+            text += "\n"
+        text += "\n" + tb_line
 
 # Collapse accidental triple+ blank lines from reordering.
 text = re.sub(r'\n{3,}', '\n\n', text)

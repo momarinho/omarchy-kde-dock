@@ -37,20 +37,3 @@ hl.on("window.destroy", function(window)
     os.remove(kde_max_state .. "/" .. window.address .. ".json")
   end
 end)
-
--- Add a KDE-style "Keep above others" (pin) button to hyprbars titlebars.
-if hl.plugin and hl.plugin.hyprbars and hl.plugin.hyprbars.add_button then
-  local kde_pin_cmd = (os.getenv("HOME") or "") .. "/.local/bin/kde-pin"
-  local fg_color = hl.get_config("plugin.hyprbars.col.text")
-  if type(fg_color) ~= "string" or not fg_color:match("^rgba?%(") and not fg_color:match("^0x") then
-    fg_color = "rgba(e0e0e0ff)"
-  end
-  hl.plugin.hyprbars.add_button({
-    bg_color = "rgba(00000000)",
-    fg_color = fg_color,
-    size = 20,
-    icon = "▲",
-    shape = "",
-    action = kde_pin_cmd .. " %WINDOW%",
-  })
-end

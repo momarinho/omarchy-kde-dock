@@ -4,24 +4,47 @@ set -euo pipefail
 # Toggle "Keep above others" (Hyprland pin) on a window without resizing or
 # centering it (unlike Super+O / omarchy-hyprland-window-pop).
 
+notify_pin() {
+  local state_file="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/kde-pin-notification"
+  local lang_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/language"
+  local pinned="$1" last="" id msg
+  local lang="en"
+  [[ -r "$lang_file" ]] && read -r lang < "$lang_file"
+  if [[ "$lang" == pt* ]]; then
+    if [[ "$pinned" == "true" ]]; then msg="Janela fixada acima"; else msg="Janela desafixada"; fi
+  else
+    if [[ "$pinned" == "true" ]]; then msg="Window pinned above"; else msg="Window unpinned"; fi
+  fi
+  [[ -r "$state_file" ]] && read -r last < "$state_file"
+  if id=$(omarchy-notification-send -p -r "${last:-0}" -g "󰐃" "$msg" 2>/dev/null) && [[ "$id" =~ ^[0-9]+$ ]]; then
+    mkdir -p "$(dirname "$state_file")" && printf '%s\n' "$id" > "$state_file"
+  fi
+}
+
 ADDR="${1:-}"
+ADDR="${ADDR#address:}"
 if [[ -n "$ADDR" ]]; then
-  [[ "$ADDR" == 0x* ]] || ADDR="0x$ADDR"
-  WIN_JSON="$(hyprctl clients -j | jq -c --arg a "$ADDR" 'first(.[] | select(.address == $a)) // empty')"
+  [[ "$ADDR" == 0x* || "$ADDR" == 0X* ]] || ADDR="0x$ADDR"
+  ADDR="${ADDR,,}"
+  WIN_JSON="$(hyprctl clients -j | jq -c --arg a "$ADDR" 'first(.[] | select((.address | ascii_downcase) == $a)) // empty')"
 else
   WIN_JSON="$(hyprctl activewindow -j)"
+  ADDR="$(jq -r '.address // empty' <<< "$WIN_JSON")"
+  ADDR="${ADDR,,}"
 fi
 
-if [[ -z "$WIN_JSON" ]] || [[ "$(jq -r '.address // empty' <<< "$WIN_JSON")" == "" ]]; then
+if [[ -z "$ADDR" ]] || [[ ! "$ADDR" =~ ^0x[0-9a-f]+$ ]]; then
   exit 0
 fi
 
-ADDR="$(jq -r '.address' <<< "$WIN_JSON")"
-FLOATING="$(jq -r '.floating // false' <<< "$WIN_JSON")"
 TARGET="window = \"address:$ADDR\""
-
-if [[ "$FLOATING" != "true" ]]; then
-  hyprctl dispatch "hl.dsp.window.float({ action = \"on\", $TARGET })" >/dev/null
+if [[ -n "$WIN_JSON" ]]; then
+  FLOATING="$(jq -r '.floating // false' <<< "$WIN_JSON")"
+  if [[ "$FLOATING" != "true" ]]; then
+    hyprctl dispatch "hl.dsp.window.float({ action = \"on\", $TARGET })" >/dev/null
+  fi
 fi
 
 hyprctl dispatch "hl.dsp.window.pin({ $TARGET })" >/dev/null
+NEW_PINNED="$(hyprctl clients -j | jq -r --arg a "$ADDR" 'first(.[] | select((.address | ascii_downcase) == $a) | .pinned) // false')"
+notify_pin "$NEW_PINNED"
