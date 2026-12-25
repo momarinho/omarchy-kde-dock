@@ -68,7 +68,7 @@ mkdir -p "$HYPR_DIR" "$BIN_DIR" "$OMARCHY_PLUGINS_DIR"
 cp "$PLUGIN_DIR/hypr/kde-floating.lua" "$HYPR_DIR/kde-floating.lua"
 cp "$PLUGIN_DIR/hypr/window-state.lua" "$HYPR_DIR/window-state.lua"
 
-for script in kde-maximize kde-quicktile kde-edgesnap kde-unminimize; do
+for script in kde-maximize kde-pin kde-quicktile kde-edgesnap kde-unminimize; do
   install -m 0755 "$PLUGIN_DIR/scripts/$script" "$BIN_DIR/$script"
 done
 

@@ -145,7 +145,7 @@ PanelWindow {
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus and KDE-style window previews.
   readonly property int popupRoom: Math.max(
-    Style.spacing.popupRowHeight * 8 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2,
+    Style.spacing.popupRowHeight * 11 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2,
     window.windowPreviews ? Math.round(Style.space(window.vertical ? 236 : 184)) + gap * 2 : 0
   )
   // A submenu opens beside the menu, which a vertical dock needs the width for.
@@ -280,6 +280,7 @@ PanelWindow {
     return Math.max(0, Math.min(count, Math.round((along - first) / window.slotSize)))
   }
   property var menuItem: null
+  property var menuWindow: null
   property Item menuSlot: null
   property point menuPoint: Qt.point(0, 0)
   // The apps button's menu: where the dock sits, the layout, and when the dock
@@ -301,11 +302,14 @@ PanelWindow {
   }
   Component.onCompleted: if (dock) dock.readMode(workspaceId)
 
-  function openMenu(item, slot) {
+  function openMenu(item, slot, targetWin) {
+    Hyprland.refreshToplevels()
     window.closePreview()
     window.settingsMenu = false
+    window.openSubmenu = ""
     window.menuItem = item
     window.menuSlot = slot
+    window.menuWindow = targetWin || null
   }
 
   function tr(key) {
@@ -316,6 +320,7 @@ PanelWindow {
     window.closePreview()
     if (window.dock) window.dock.readMode(window.workspaceId, true)
     window.menuItem = null
+    window.menuWindow = null
     window.openSubmenu = ""
     window.settingsMenu = true
     window.menuSlot = slot
@@ -385,6 +390,7 @@ PanelWindow {
 
   function closeMenu() {
     window.menuItem = null
+    window.menuWindow = null
     window.settingsMenu = false
     window.openSubmenu = ""
     window.menuSlot = null
@@ -1135,6 +1141,7 @@ PanelWindow {
     id: menu
 
     readonly property var item: window.menuItem
+    readonly property var targetWindow: window.menuWindow || (item && window.dock ? window.dock.primaryWindow(item) : null)
     readonly property bool hasEntry: !!item && !!window.dock && !!window.dock.entryFor(item)
     readonly property bool running: !!item && item.windows.length > 0
 
@@ -1286,8 +1293,69 @@ PanelWindow {
       }
 
       PopupMenuRow {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("keepAbove")
+        checked: !!(menu.targetWindow && menu.targetWindow.pinned)
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock && menu.targetWindow) window.dock.togglePinWindow(menu.targetWindow)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("maximize")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock && menu.targetWindow) window.dock.toggleMaximizeWindow(menu.targetWindow)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow && !menu.targetWindow.minimized
+        text: window.tr("minimize")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock && menu.targetWindow) window.dock.minimizeWindow(menu.targetWindow)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("floating")
+        checked: !!(menu.targetWindow && menu.targetWindow.floating)
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock && menu.targetWindow) window.dock.toggleFloatWindow(menu.targetWindow)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        id: moveWorkspaceRow
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("moveToWorkspace")
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "workspace"
+        onHoveredChanged: if (hovered) window.openSubmenu = "workspace"
+        onTriggered: window.openSubmenu = "workspace"
+      }
+
+      Rectangle {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        width: parent.width
+        height: 1
+        color: Util.alpha(Commons.Color.popups.text, 0.14)
+      }
+
+      PopupMenuRow {
         visible: menu.hasEntry && menu.running
         text: Commons.I18n.t("dock.newWindow")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
         onTriggered: {
           window.dock.launch(menu.item)
           window.closeMenu()
@@ -1297,6 +1365,7 @@ PanelWindow {
       PopupMenuRow {
         visible: menu.hasEntry
         text: menu.item && menu.item.pinned ? Commons.I18n.t("dock.removeFromDock") : Commons.I18n.t("dock.keepInDock")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
         onTriggered: {
           window.dock.setPinned(menu.item.key, !menu.item.pinned)
           window.closeMenu()
@@ -1306,6 +1375,7 @@ PanelWindow {
       PopupMenuRow {
         visible: menu.running
         text: Commons.I18n.t("dock.quit")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
         onTriggered: {
           window.dock.quit(menu.item)
           window.closeMenu()
@@ -1334,9 +1404,10 @@ PanelWindow {
       : window.openSubmenu === "background" ? backgroundRow
       : window.openSubmenu === "align" ? alignRow
       : window.openSubmenu === "iconSize" ? iconSizeRow
+      : window.openSubmenu === "workspace" ? moveWorkspaceRow
       : null
 
-    visible: menu.visible && window.settingsMenu && !!row
+    visible: menu.visible && !!row && (window.settingsMenu || window.openSubmenu === "workspace")
     width: Math.max(Style.space(140), Math.ceil(widestOf(true))) + padding * 2
     height: submenuColumn.implicitHeight + padding * 2
     x: window.submenuX(submenu)
@@ -1455,6 +1526,24 @@ PanelWindow {
           }
         }
       }
+
+      Repeater {
+        model: window.openSubmenu === "workspace"
+          ? DockModel.workspaceChoices(Hyprland.workspaces.values.map(function(ws) { return ws.id }))
+          : []
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "workspace"
+          text: window.tr("workspaceN").replace("%1", String(modelData))
+          checked: !!(menu.targetWindow && menu.targetWindow.workspaceId === modelData)
+          onTriggered: {
+            if (window.dock && menu.targetWindow) window.dock.moveWindowToWorkspace(menu.targetWindow, modelData)
+            window.closeMenu()
+          }
+        }
+      }
     }
   }
 
@@ -1480,6 +1569,13 @@ PanelWindow {
       if (!window.previewItem || !window.previewItem.windows || window.previewItem.windows.length <= 1) {
         window.closePreview()
       }
+    }
+    onWindowPinned: function(winData) {
+      if (window.dock) window.dock.togglePinWindow(winData)
+    }
+    onWindowMenuRequested: function(winData, mx, my) {
+      window.menuPoint = Qt.point(mx, my)
+      window.openMenu(window.previewItem, null, winData)
     }
     onDismissed: window.closePreview()
   }

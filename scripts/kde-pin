@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Toggle "Keep above others" (Hyprland pin) on a window without resizing or
+# centering it (unlike Super+O / omarchy-hyprland-window-pop).
+
+ADDR="${1:-}"
+if [[ -n "$ADDR" ]]; then
+  [[ "$ADDR" == 0x* ]] || ADDR="0x$ADDR"
+  WIN_JSON="$(hyprctl clients -j | jq -c --arg a "$ADDR" 'first(.[] | select(.address == $a)) // empty')"
+else
+  WIN_JSON="$(hyprctl activewindow -j)"
+fi
+
+if [[ -z "$WIN_JSON" ]] || [[ "$(jq -r '.address // empty' <<< "$WIN_JSON")" == "" ]]; then
+  exit 0
+fi
+
+ADDR="$(jq -r '.address' <<< "$WIN_JSON")"
+FLOATING="$(jq -r '.floating // false' <<< "$WIN_JSON")"
+TARGET="window = \"address:$ADDR\""
+
+if [[ "$FLOATING" != "true" ]]; then
+  hyprctl dispatch "hl.dsp.window.float({ action = \"on\", $TARGET })" >/dev/null
+fi
+
+hyprctl dispatch "hl.dsp.window.pin({ $TARGET })" >/dev/null

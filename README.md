@@ -14,14 +14,16 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - **Separador** sutil entre apps fixados e apps abertos.
 - **Scroll no ícone** para alternar entre janelas abertas do app.
 - **Lista de janelas por título** no menu de botão direito (largura automática via `contentWidth`).
+- **Menu de ações da janela estilo KDE** (clique direito no ícone da dock ou no card de preview): **Manter acima das outras** (`pin`), **Maximizar** (`kde-maximize`), **Minimizar**, **Flutuante** e **Mover para área de trabalho** (submenu dinâmico).
 - **Duplo clique** na faixa vazia da barra estendida para alternar o fundo (`auto` → `glassy` → `none`).
-- **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `×` / clique do meio para fechar, fallback para minimizadas e toggle no menu).
+- **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `▲` para fixar acima, botão `×` / clique do meio para fechar, clique direito para menu de ações, fallback para minimizadas e toggle no menu).
 - **Menu Layout sempre atualizado** por monitor e traduções (`en`, `pt-BR`, `pt`) seguindo `Commons.I18n.language`.
 
 ### Preset opcional para Hyprland (`hypr/` + `scripts/` + `plugins/`)
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
 - `scripts/kde-maximize` + `hypr/kde-floating.lua`: intercepta maximizar nativo (`fullscreen == 1`) em janelas *floating* e converte em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0`.
+- `scripts/kde-pin` + botão **`▲`** na barra de título (`hyprbars.add_button`): fixa/desafixa a janela acima das outras sem redimensionar nem centralizar.
 - `scripts/kde-quicktile`: Quick Tile por teclado (`left|right|up|down`) e direto (`snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right`), respeitando escala mista, `reserved`, `border_size`, `hyprbars` e clamp de tamanho mínimo (`applied_x/y/w/h`).
 - `scripts/kde-edgesnap`: snap de arraste com `SUPER + LMB` detectando bordas (`EDGE=20px`) e cantos (`CORNER=150px`). *(Limitação do Hyprland 0.57.2: não há evento Lua de início/fim do drag nativo pela barra `hyprbars`.)*
 - `scripts/kde-unminimize`: restaura a janela mais recentemente focada de `special:minimized` para o workspace ativo.

@@ -80,7 +80,13 @@ var CUSTOM_STRINGS = {
     windowPreviews: "Window previews",
     closeWindow: "Close",
     minimizedLabel: "Minimized",
-    noPreviewLabel: "No preview"
+    noPreviewLabel: "No preview",
+    keepAbove: "Keep above others",
+    maximize: "Maximize",
+    minimize: "Minimize",
+    floating: "Floating",
+    moveToWorkspace: "Move to workspace",
+    workspaceN: "Workspace %1"
   },
   "pt-BR": {
     extendToEdges: "Estender até as bordas",
@@ -98,7 +104,13 @@ var CUSTOM_STRINGS = {
     windowPreviews: "Prévia de janelas",
     closeWindow: "Fechar",
     minimizedLabel: "Minimizada",
-    noPreviewLabel: "Sem prévia"
+    noPreviewLabel: "Sem prévia",
+    keepAbove: "Manter acima das outras",
+    maximize: "Maximizar",
+    minimize: "Minimizar",
+    floating: "Flutuante",
+    moveToWorkspace: "Mover para área de trabalho",
+    workspaceN: "Área de trabalho %1"
   },
   pt: {
     extendToEdges: "Estender até às bordas",
@@ -116,8 +128,34 @@ var CUSTOM_STRINGS = {
     windowPreviews: "Prévia de janelas",
     closeWindow: "Fechar",
     minimizedLabel: "Minimizada",
-    noPreviewLabel: "Sem prévia"
+    noPreviewLabel: "Sem prévia",
+    keepAbove: "Manter acima das outras",
+    maximize: "Maximizar",
+    minimize: "Minimizar",
+    floating: "Flutuante",
+    moveToWorkspace: "Mover para área de trabalho",
+    workspaceN: "Área de trabalho %1"
   }
+}
+
+function workspaceChoices(workspaces) {
+  var seen = {}
+  var out = []
+  var base = [1, 2, 3, 4, 5]
+  for (var i = 0; i < base.length; i++) {
+    seen[base[i]] = true
+    out.push(base[i])
+  }
+  var list = workspaces || []
+  for (var j = 0; j < list.length; j++) {
+    var id = Number(list[j])
+    if (isFinite(id) && Math.floor(id) === id && id >= 1 && !seen[id]) {
+      seen[id] = true
+      out.push(id)
+    }
+  }
+  out.sort(function(a, b) { return a - b })
+  return out
 }
 
 function tr(key, language) {
@@ -401,6 +439,7 @@ if (typeof module !== "undefined") {
     truncateLabel: truncateLabel,
     cycleIndex: cycleIndex,
     nextBackground: nextBackground,
+    workspaceChoices: workspaceChoices,
     tr: tr,
     isVertical: isVertical,
     nearestEdge: nearestEdge,

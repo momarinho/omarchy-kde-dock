@@ -167,11 +167,14 @@ Item {
       // unless it is minimized: the dock is then the only way back to it.
       if (toplevel.parent && !minimized) continue
       var entry = root.entryForAppId(toplevel.appId)
+      var ipc = toplevels[i].lastIpcObject
       windows.push({
         key: entry ? DockModel.standInKey(entry.id, entry.categories, pinned) : toplevel.appId,
         hasEntry: !!entry && !entry.noDisplay,
         workspaceId: workspace ? workspace.id : -1,
         minimized: minimized,
+        floating: !!(ipc && ipc.floating),
+        pinned: !!(ipc && ipc.pinned),
         address: toplevels[i].address,
         toplevel: toplevel
       })
@@ -375,6 +378,73 @@ Item {
     Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", " + target + " })")
   }
 
+  function validAddress(window) {
+    if (!window) return ""
+    var address = String(window.address || "").trim()
+    if (address && address.indexOf("0x") !== 0) address = "0x" + address
+    return /^0x[0-9a-f]+$/i.test(address) ? address : ""
+  }
+
+  function primaryWindow(item) {
+    if (!item || !item.windows || item.windows.length === 0) return null
+    for (var i = 0; i < item.windows.length; i++) {
+      if (item.windows[i].toplevel && item.windows[i].toplevel.activated) return item.windows[i]
+    }
+    var monitor = Hyprland.focusedMonitor
+    var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
+    for (var j = 0; j < item.windows.length; j++) {
+      if (item.windows[j].workspaceId === workspaceId) return item.windows[j]
+    }
+    return item.windows[0]
+  }
+
+  function togglePinWindow(winData) {
+    var addr = root.validAddress(winData)
+    if (!addr) return
+    var target = "window = \"address:" + addr + "\""
+    if (!winData.floating) {
+      Hyprland.dispatch("hl.dsp.window.float({ action = \"on\", " + target + " })")
+    }
+    Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
+    Hyprland.refreshToplevels()
+  }
+
+  function toggleMaximizeWindow(winData) {
+    var addr = root.validAddress(winData)
+    if (!addr) return
+    var cmd = 'if [ -x "$HOME/.local/bin/kde-maximize" ]; then "$HOME/.local/bin/kde-maximize" "$1"; else hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \\"maximized\\", action = \\"toggle\\", window = \\"address:$1\\" })"; fi'
+    Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(addr))
+  }
+
+  function minimizeWindow(winData) {
+    var addr = root.validAddress(winData)
+    if (!addr) return
+    Util.execDetached("omarchy-hyprland-window-minimize " + Util.shellQuote(addr))
+  }
+
+  function toggleFloatWindow(winData) {
+    var addr = root.validAddress(winData)
+    if (!addr) return
+    var target = "window = \"address:" + addr + "\""
+    if (winData.pinned) {
+      Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
+    }
+    Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\", " + target + " })")
+    Hyprland.refreshToplevels()
+  }
+
+  function moveWindowToWorkspace(winData, wsId) {
+    var addr = root.validAddress(winData)
+    var id = Number(wsId)
+    if (!addr || !isFinite(id) || Math.floor(id) !== id || id < 1) return
+    var target = "window = \"address:" + addr + "\""
+    if (winData.pinned) {
+      Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
+    }
+    Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + id + "\", follow = false, " + target + " })")
+    Hyprland.refreshToplevels()
+  }
+
   function closeWindow(window) {
     if (!window || !window.toplevel) return
     window.toplevel.close()
@@ -550,6 +620,10 @@ Item {
       // their own.
       else if (name === "fullscreen") {
         Hyprland.refreshWorkspaces()
+        Hyprland.refreshToplevels()
+      }
+      // Keep pinned and floating state fresh for dock menu checkmarks and preview buttons.
+      else if (name === "pin" || name === "changefloatingmode") {
         Hyprland.refreshToplevels()
       }
       // Keep dodge modes responsive on events Hyprland actually emits.

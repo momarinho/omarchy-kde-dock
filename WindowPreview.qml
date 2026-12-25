@@ -35,6 +35,8 @@ BorderSurface {
 
   signal windowActivated(var winData)
   signal windowClosed(var winData)
+  signal windowPinned(var winData)
+  signal windowMenuRequested(var winData, real x, real y)
   signal dismissed()
 
   function tr(key) {
@@ -92,11 +94,12 @@ BorderSurface {
         required property var modelData
         readonly property bool isActive: !!(modelData && modelData.toplevel && modelData.toplevel.activated)
         readonly property bool isMinimized: !!(modelData && modelData.minimized)
+        readonly property bool isPinned: !!(modelData && modelData.pinned)
         readonly property string titleText: {
           var raw = modelData && modelData.toplevel ? modelData.toplevel.title : ""
           return DockModel.truncateLabel(raw || root.tr("untitledWindow"), 30)
         }
-        readonly property bool cardHovered: cardMouse.containsMouse || closeMouse.containsMouse
+        readonly property bool cardHovered: cardMouse.containsMouse || pinMouse.containsMouse || closeMouse.containsMouse
 
         width: root.cardWidth
         height: root.cardHeight
@@ -112,10 +115,15 @@ BorderSurface {
           anchors.fill: parent
           hoverEnabled: true
           cursorShape: Qt.PointingHandCursor
-          acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+          acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
           onClicked: function(event) {
             if (event.button === Qt.MiddleButton) {
               root.windowClosed(card.modelData)
+              return
+            }
+            if (event.button === Qt.RightButton) {
+              var pt = card.mapToItem(root.parent, event.x, event.y)
+              root.windowMenuRequested(card.modelData, pt.x, pt.y)
               return
             }
             root.windowActivated(card.modelData)
@@ -148,7 +156,7 @@ BorderSurface {
             Text {
               anchors.left: miniIcon.right
               anchors.leftMargin: Style.spacing.xs
-              anchors.right: closeBtn.left
+              anchors.right: pinBtn.left
               anchors.rightMargin: Style.spacing.xxs
               anchors.verticalCenter: parent.verticalCenter
               text: card.titleText
@@ -157,6 +165,39 @@ BorderSurface {
               color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Math.max(10, Style.font.body - 1)
+            }
+
+            Rectangle {
+              id: pinBtn
+              anchors.right: closeBtn.left
+              anchors.rightMargin: 2
+              anchors.verticalCenter: parent.verticalCenter
+              width: Style.space(18)
+              height: Style.space(18)
+              radius: width / 2
+              opacity: card.isPinned ? 1 : (card.cardHovered ? 0.9 : 0.35)
+              color: pinMouse.containsMouse ? Util.alpha(Commons.Color.popups.text, 0.16) : "transparent"
+
+              Behavior on opacity { NumberAnimation { duration: Style.duration(100) } }
+
+              Text {
+                anchors.centerIn: parent
+                text: "▲"
+                color: card.isPinned ? Commons.Color.accent : Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: Style.space(10)
+              }
+
+              MouseArea {
+                id: pinMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: function(event) {
+                  event.accepted = true
+                  root.windowPinned(card.modelData)
+                }
+              }
             }
 
             Rectangle {
