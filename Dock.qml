@@ -365,175 +365,29 @@ Item {
     onTriggered: Hyprland.refreshToplevels()
   }
 
-  // A window the dock brings forward lands on top of the others, focused; a
-  // minimized one first comes back to the workspace in front of the user.
-  function bringForward(window) {
-    var address = String(window.address || "").trim()
-    if (address && address.indexOf("0x") !== 0) address = "0x" + address
-    if (!/^0x[0-9a-f]+$/i.test(address)) {
-      window.toplevel.activate()
-      return
-    }
-    var target = "window = \"address:" + address + "\""
-    if (window.minimized) {
-      var monitor = Hyprland.focusedMonitor
-      var workspace = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
-      if (!(workspace >= 1)) return
-      // A restored window is simply there again, without animating in.
-      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", " + target + " })")
-      Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + workspace + "\", " + target + " })")
-      scheduleNoAnimUnset(address)
-    }
-    Hyprland.dispatch("hl.dsp.focus({ " + target + " })")
-    Hyprland.dispatch("hl.dsp.window.alter_zorder({ mode = \"top\", " + target + " })")
+  DockWindowActions {
+    id: windowActions
+    dock: root
   }
 
-  function validAddress(window) {
-    if (!window) return ""
-    var address = String(window.address || "").trim()
-    if (address && address.indexOf("0x") !== 0) address = "0x" + address
-    return /^0x[0-9a-f]+$/i.test(address) ? address : ""
-  }
-
-  function primaryWindow(item) {
-    if (!item || !item.windows || item.windows.length === 0) return null
-    for (var i = 0; i < item.windows.length; i++) {
-      if (item.windows[i].toplevel && item.windows[i].toplevel.activated) return item.windows[i]
-    }
-    var monitor = Hyprland.focusedMonitor
-    var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
-    for (var j = 0; j < item.windows.length; j++) {
-      if (item.windows[j].workspaceId === workspaceId) return item.windows[j]
-    }
-    return item.windows[0]
-  }
-
-  function togglePinWindow(winData) {
-    var addr = root.validAddress(winData)
-    if (!addr) return
-    var cmd = 'if [ -x "$HOME/.local/bin/kde-pin" ]; then "$HOME/.local/bin/kde-pin" "$1"; else hyprctl dispatch "hl.dsp.window.float({ action = \\"on\\", window = \\"address:$1\\" })" >/dev/null; hyprctl dispatch "hl.dsp.window.pin({ window = \\"address:$1\\" })" >/dev/null; fi'
-    Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(addr))
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function toggleMaximizeWindow(winData) {
-    var addr = root.validAddress(winData)
-    if (!addr) return
-    var cmd = 'if [ -x "$HOME/.local/bin/kde-maximize" ]; then "$HOME/.local/bin/kde-maximize" "$1"; else hyprctl dispatch "hl.dsp.window.fullscreen({ mode = \\"maximized\\", action = \\"toggle\\", window = \\"address:$1\\" })"; fi'
-    Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(addr))
-    toplevelRefreshTimer.restart()
-  }
-
-  function minimizeWindow(winData) {
-    var addr = root.validAddress(winData)
-    if (!addr) return
-    Util.execDetached("omarchy-hyprland-window-minimize " + Util.shellQuote(addr))
-  }
-
-  function toggleFloatWindow(winData) {
-    var addr = root.validAddress(winData)
-    if (!addr) return
-    var target = "window = \"address:" + addr + "\""
-    if (winData.pinned) {
-      Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
-    }
-    Hyprland.dispatch("hl.dsp.window.float({ action = \"toggle\", " + target + " })")
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function moveWindowToWorkspace(winData, wsId) {
-    var addr = root.validAddress(winData)
-    var id = Number(wsId)
-    if (!addr || !isFinite(id) || Math.floor(id) !== id || id < 1) return
-    var target = "window = \"address:" + addr + "\""
-    if (winData.pinned) {
-      Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
-    }
-    Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + id + "\", follow = false, " + target + " })")
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function toggleFullscreenWindow(winData) {
-    var addr = root.validAddress(winData)
-    if (!addr) return
-    Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", window = \"address:" + addr + "\" })")
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function centerWindow(winData) {
-    var addr = root.validAddress(winData)
-    if (!addr) return
-    var target = "window = \"address:" + addr + "\""
-    if (!winData.floating) {
-      Hyprland.dispatch("hl.dsp.window.float({ action = \"on\", " + target + " })")
-    }
-    Hyprland.dispatch("hl.dsp.window.center({ " + target + " })")
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function quickTileWindow(winData, action) {
-    var addr = root.validAddress(winData)
-    if (!addr || DockModel.QUICK_TILE_ACTIONS.indexOf(String(action || "")) < 0) return
-    var cmd = 'if [ -x "$HOME/.local/bin/kde-quicktile" ]; then "$HOME/.local/bin/kde-quicktile" "$1" "$2"; fi'
-    Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(action) + " " + Util.shellQuote(addr))
-    toplevelRefreshTimer.restart()
-  }
-
-  function setWindowOpacity(winData, alpha) {
-    var addr = root.validAddress(winData)
-    var val = Number(alpha)
-    if (!addr || !isFinite(val) || DockModel.OPACITY_PRESETS.indexOf(val) < 0) return
-    var target = "window = \"address:" + addr + "\""
-    if (val >= 1) {
-      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity\", value = \"1\", " + target + " })")
-      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity_inactive\", value = \"1\", " + target + " })")
-    } else {
-      var inactive = Math.max(0.5, Number((val - 0.05).toFixed(2)))
-      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opaque\", value = \"false\", " + target + " })")
-      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity\", value = \"" + val + "\", " + target + " })")
-      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity_inactive\", value = \"" + inactive + "\", " + target + " })")
-    }
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function moveWindowToMonitor(winData, monitorName) {
-    var addr = root.validAddress(winData)
-    var name = String(monitorName || "").trim()
-    if (!addr || !/^[A-Za-z0-9._-]+$/.test(name)) return
-    var target = "window = \"address:" + addr + "\""
-    if (winData.pinned) {
-      Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
-    }
-    Hyprland.dispatch("hl.dsp.window.move({ monitor = \"" + name + "\", " + target + " })")
-    Hyprland.refreshToplevels()
-    toplevelRefreshTimer.restart()
-  }
-
-  function showDesktop() {
-    var cmd = 'if [ -x "$HOME/.local/bin/kde-show-desktop" ]; then "$HOME/.local/bin/kde-show-desktop"; fi'
-    Util.execDetached("sh -c " + Util.shellQuote(cmd))
-  }
-
-  function openOverview() {
-    Util.execDetached("omarchy-shell -q mateus.overview toggle")
-  }
-
-  function closeWindow(window) {
-    if (!window || !window.toplevel) return
-    window.toplevel.close()
-  }
-
-  function quit(item) {
-    if (!item) return
-    var windows = item.windows.slice()
-    for (var i = 0; i < windows.length; i++) windows[i].toplevel.close()
-  }
+  function restartToplevelRefresh() { toplevelRefreshTimer.restart() }
+  function bringForward(window) { windowActions.bringForward(window) }
+  function validAddress(window) { return windowActions.validAddress(window) }
+  function primaryWindow(item) { return windowActions.primaryWindow(item) }
+  function togglePinWindow(winData) { windowActions.togglePinWindow(winData) }
+  function toggleMaximizeWindow(winData) { windowActions.toggleMaximizeWindow(winData) }
+  function minimizeWindow(winData) { windowActions.minimizeWindow(winData) }
+  function toggleFloatWindow(winData) { windowActions.toggleFloatWindow(winData) }
+  function moveWindowToWorkspace(winData, wsId) { windowActions.moveWindowToWorkspace(winData, wsId) }
+  function toggleFullscreenWindow(winData) { windowActions.toggleFullscreenWindow(winData) }
+  function centerWindow(winData) { windowActions.centerWindow(winData) }
+  function quickTileWindow(winData, action) { windowActions.quickTileWindow(winData, action) }
+  function setWindowOpacity(winData, alpha) { windowActions.setWindowOpacity(winData, alpha) }
+  function moveWindowToMonitor(winData, monitorName) { windowActions.moveWindowToMonitor(winData, monitorName) }
+  function showDesktop() { windowActions.showDesktop() }
+  function openOverview() { windowActions.openOverview() }
+  function closeWindow(window) { windowActions.closeWindow(window) }
+  function quit(item) { windowActions.quit(item) }
 
   function openApps() {
     appGrid.open()
@@ -609,85 +463,19 @@ Item {
     }
   }
 
-  // Each workspace's layout is read once and cached. It only changes through
-  // the layout commands, which ask the dock to refresh, or a config reload.
-  // A refresh reads every layout again but keeps the old ones until the new
-  // ones arrive: a theme switch reloads the config, and clearing them would
-  // hide the dock in the middle of the switch.
-  property var modes: ({})
-  property var readModes: ({})
-  property var pendingModes: []
-  property int modeGeneration: 0
-  property int modeProcWorkspace: -1
-  property int modeProcGeneration: 0
-  property bool modeProcStale: false
-
-  function isFloating(workspaceId) {
-    return root.modes[workspaceId] === "floating"
+  DockWorkspaceModes {
+    id: workspaceModes
   }
 
-  function readMode(workspaceId, force) {
-    if (!(workspaceId >= 1)) return
-    if (!force && root.readModes[workspaceId]) return
-    root.readModes[workspaceId] = true
-    if (modeProc.running && root.modeProcWorkspace === workspaceId) {
-      root.modeProcStale = true
-    }
-    if (root.pendingModes.indexOf(workspaceId) < 0) {
-      root.pendingModes.push(workspaceId)
-    }
-    root.readNextMode()
-  }
-
-  function readNextMode() {
-    if (modeProc.running || root.pendingModes.length === 0) return
-    root.modeProcWorkspace = root.pendingModes.shift()
-    root.modeProcGeneration = root.modeGeneration
-    root.modeProcStale = false
-    modeProc.command = ["omarchy-hyprland-workspace-layout-current", String(root.modeProcWorkspace)]
-    modeProc.running = true
-  }
-
-  function refresh() {
-    root.readModes = ({})
-    root.pendingModes = []
-    root.modeGeneration++
-    root.modeProcStale = false
-    var monitors = Hyprland.monitors.values
-    for (var i = 0; i < monitors.length; i++) {
-      if (monitors[i].activeWorkspace) root.readMode(monitors[i].activeWorkspace.id)
-    }
-    // Read the rest ahead of time, so the dock shows or hides the moment the
-    // user switches to one.
-    var workspaces = Hyprland.workspaces.values
-    for (var j = 0; j < workspaces.length; j++) root.readMode(workspaces[j].id)
-  }
+  readonly property var modes: workspaceModes.modes
+  function isFloating(workspaceId) { return workspaceModes.isFloating(workspaceId) }
+  function readMode(workspaceId, force) { workspaceModes.readMode(workspaceId, force) }
+  function refresh() { workspaceModes.refresh() }
 
   Component.onCompleted: {
     refresh()
     syncItemModel()
     Util.execDetached("omarchy-dock sync-glass")
-  }
-
-  Process {
-    id: modeProc
-    stdout: StdioCollector {
-      onStreamFinished: {
-        var mode = text.trim()
-        // A read that started before a refresh or forced re-read may predate the change.
-        if (root.modeProcGeneration !== root.modeGeneration || root.modeProcStale) return
-        // A failed read is tried again the next time it is asked for.
-        if (!mode) {
-          delete root.readModes[root.modeProcWorkspace]
-          return
-        }
-        var next = Object.assign({}, root.modes)
-        next[root.modeProcWorkspace] = mode
-        root.modes = next
-      }
-    }
-    // Deferred: the process still reports running while it signals exit.
-    onExited: Qt.callLater(root.readNextMode)
   }
 
   Connections {
