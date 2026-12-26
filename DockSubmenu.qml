@@ -35,6 +35,7 @@ BorderSurface {
   padding: Style.spacing.sm
 
   Column {
+    id: submenuColumn
     x: submenu.contentLeftInset
     y: submenu.contentTopInset
     width: submenu.width - submenu.contentLeftInset - submenu.contentRightInset
