@@ -24,7 +24,7 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
 - `scripts/kde-maximize` + `hypr/kde-floating.lua`: intercepta maximizar nativo (`fullscreen == 1`) em janelas *floating* e converte em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0`.
-- `scripts/kde-pin` + botões **`⋮`** (Menu de operações da janela) e **`▲`** (Manter acima) na barra de título (`hypr/kde-titlebar.lua` → `⋮ ▲ − □ ◫ ×`).
+- `scripts/kde-pin`: fixa/desafixa a janela acima das outras sem redimensionar nem centralizar (usado pelo menu `⋮`, dock, prévia de janelas e Overview).
 - `scripts/kde-show-desktop`: alterna minimizar todas as janelas visíveis do workspace atual para `special:minimized` e restaurá-las preservando o foco.
 - `hypr/kde-breeze.lua`: polimento visual estilo Breeze opcional (`rounding = 8`, sombras macias, `dim_inactive = 0.08`, bordas de redimensionamento confortáveis e animações suaves).
 - `plugins/mateus.windowmenu`: menu completo de operações da janela ancorado na barra de título (acionado pelo botão `⋮`, clique direito no Overview ou IPC `omarchy-shell mateus.windowmenu toggle|openFor`).
