@@ -103,7 +103,7 @@ Item {
     } else if (id === "showDesktop") {
       Util.execDetached('sh -c ' + Util.shellQuote('if [ -x "$HOME/.local/bin/kde-show-desktop" ]; then "$HOME/.local/bin/kde-show-desktop"; fi'))
     } else if (id === "wallpaper") {
-      Util.execDetached("omarchy-menu toggle background")
+      Util.execDetached('sh -c ' + Util.shellQuote('if command -v aether >/dev/null 2>&1; then aether; else omarchy-menu toggle background; fi'))
     } else if (id === "themes") {
       Util.execDetached("omarchy-menu toggle theme")
     } else if (id === "display") {
