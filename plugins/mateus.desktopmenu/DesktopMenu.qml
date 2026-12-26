@@ -17,6 +17,7 @@ Item {
   property var manifest: null
 
   property bool menuOpen: false
+  property bool catcherReady: false
   property var menuScreen: null
   property real clickX: 0
   property real clickY: 0
@@ -153,6 +154,45 @@ Item {
     }
   }
 
+  // Keep mateus-desktopmenu mapped above omarchy-background's WlrLayer.Bottom
+  // video click-catcher, which can map after this plugin on startup or when
+  // switching to a video wallpaper.
+  function reassertCatcher() {
+    if (root.catcherReady) {
+      root.catcherReady = false
+      remapTimer.restart()
+    } else {
+      root.catcherReady = true
+    }
+  }
+
+  Timer {
+    id: reassertTimer
+    interval: 200
+    repeat: false
+    onTriggered: root.reassertCatcher()
+  }
+
+  Timer {
+    id: remapTimer
+    interval: 40
+    repeat: false
+    onTriggered: root.catcherReady = true
+  }
+
+  Component.onCompleted: reassertTimer.start()
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (!event || String(event.name) !== "openlayer") return
+      var ns = String(event.data || "")
+      if (ns.indexOf("omarchy-background") >= 0 || ns.indexOf("owe-background") >= 0) {
+        reassertTimer.restart()
+      }
+    }
+  }
+
   ShellIpc {
     target: "mateus.desktopmenu"
 
@@ -180,6 +220,7 @@ Item {
         required property var modelData
 
         screen: modelData
+        visible: root.catcherReady
         color: "transparent"
         anchors { top: true; bottom: true; left: true; right: true }
         exclusionMode: ExclusionMode.Ignore
