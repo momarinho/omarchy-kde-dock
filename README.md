@@ -14,7 +14,8 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - **Separador** sutil entre apps fixados e apps abertos.
 - **Scroll no ícone** para alternar entre janelas abertas do app.
 - **Lista de janelas por título** no menu de botão direito (largura automática via `contentWidth`).
-- **Menu de ações da janela estilo KDE** (clique direito no ícone da dock ou no card de preview): **Manter acima das outras** (`pin`), **Maximizar** (`kde-maximize`), **Minimizar**, **Flutuante** e **Mover para área de trabalho** (submenu dinâmico).
+- **Menu de ações da janela estilo KDE** (clique direito no ícone da dock ou no card de preview): **Manter acima das outras** (`pin`), **Maximizar** (`kde-maximize`), **Tela cheia**, **Minimizar**, **Flutuante**, **Centralizar janela**, **Quick Tile ›**, **Opacidade ›**, **Mover para área de trabalho ›** (consciente dos blocos de 10 workspaces por monitor do Omarchy) e **Mover para monitor ›**.
+- **Botão Mostrar área de trabalho (Peek at Desktop)** na extremidade da dock (tira sutil na dock estendida ou pílula compacta na flutuante, alternável no menu da dock).
 - **Duplo clique** na faixa vazia da barra estendida para alternar o fundo (`auto` → `glassy` → `none`).
 - **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `▲` para fixar acima, botão `×` / clique do meio para fechar, clique direito para menu de ações, fallback para minimizadas e toggle no menu).
 - **Menu Layout sempre atualizado** por monitor e traduções (`en`, `pt-BR`, `pt`) seguindo `Commons.I18n.language`.
@@ -23,7 +24,12 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - `cursor.no_warps = true` e `cursor.warp_on_change_workspace = 0` (cursor não é jogado ao focar janelas ou trocar de workspace)
 - `general.snap` ativado (janelas flutuantes grudam nas bordas da tela e de outras janelas)
 - `scripts/kde-maximize` + `hypr/kde-floating.lua`: intercepta maximizar nativo (`fullscreen == 1`) em janelas *floating* e converte em redimensionamento pela área útil (`monitor.reserved` + `hyprbars`) com `fullscreen = 0`.
-- `scripts/kde-pin` + botão **`▲`** na barra de título (`hyprbars.add_button`): fixa/desafixa a janela acima das outras sem redimensionar nem centralizar.
+- `scripts/kde-pin` + botões **`⋮`** (Menu de operações da janela) e **`▲`** (Manter acima) na barra de título (`hypr/kde-titlebar.lua` → `⋮ ▲ − □ ◫ ×`).
+- `scripts/kde-show-desktop`: alterna minimizar todas as janelas visíveis do workspace atual para `special:minimized` e restaurá-las preservando o foco.
+- `hypr/kde-breeze.lua`: polimento visual estilo Breeze opcional (`rounding = 8`, sombras macias, `dim_inactive = 0.08`, bordas de redimensionamento confortáveis e animações suaves).
+- `plugins/mateus.windowmenu`: menu completo de operações da janela ancorado na barra de título (acionado pelo botão `⋮`, clique direito no Overview ou IPC `omarchy-shell mateus.windowmenu toggle|openFor`).
+- `plugins/mateus.desktopmenu`: menu de clique direito no wallpaper vazio (`WlrLayer.Bottom` → popup em `WlrLayer.Overlay`); clique do meio abre a Visão Geral; duplo clique esquerdo preserva o seletor de papel de parede.
+- `plugins/mateus.overview`: Visão Geral / Present Windows com miniaturas reais (`ScreencopyView`), busca instantânea, alternância *Área atual* / *Todas*, pílulas de workspace/minimizadas, botões `▲`/`×`, clique direito para menu da janela e **Hot Corner no canto superior esquerdo** (ativado por padrão, alternável no topo do Overview).
 - `scripts/kde-quicktile`: Quick Tile por teclado (`left|right|up|down`) e direto (`snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right`), respeitando escala mista, `reserved`, `border_size`, `hyprbars` e clamp de tamanho mínimo (`applied_x/y/w/h`).
 - `scripts/kde-edgesnap`: snap de arraste com `SUPER + LMB` detectando bordas (`EDGE=20px`) e cantos (`CORNER=150px`). *(Limitação do Hyprland 0.57.2: não há evento Lua de início/fim do drag nativo pela barra `hyprbars`.)*
 - `scripts/kde-unminimize`: restaura a janela mais recentemente focada de `special:minimized` para o workspace ativo.
@@ -55,11 +61,12 @@ O instalador aceita flags individuais (todas idempotentes e criando backup `.bak
 
 | Flag | O que faz |
 |---|---|
-| *(sem flags)* | Copia `window-state.lua`, `kde-floating.lua`, scripts em `~/.local/bin/`, plugins `mateus.{alttab,snappreview}` e ordena os `require()` no `hyprland.lua` |
+| *(sem flags)* | Copia `window-state.lua`, `kde-floating.lua`, `kde-titlebar.lua`, `kde-breeze.lua`, scripts em `~/.local/bin/`, plugins `mateus.{alttab,snappreview,windowmenu,desktopmenu,overview}` e ordena os `require()` no `hyprland.lua` |
 | `--with-bindings` | Adiciona/atualiza o bloco de atalhos marcado (`-- BEGIN/END omarchy-kde-dock bindings`) em `~/.config/hypr/bindings.lua` *(pula com aviso se já houver atalhos manuais para evitar duplicação)* |
 | `--with-looknfeel` | Adiciona/atualiza `extend_border_grab_area = 12` e `dim_inactive = true` (`dim_strength = 0.12`) em `~/.config/hypr/looknfeel.lua` |
+| `--with-breeze` | Carrega `hypr/kde-breeze.lua` no `hyprland.lua` (cantos arredondados, sombras macias e animações suaves estilo Breeze) |
 | `--floating-default` | Executa `omarchy hyprland workspace layout default floating` |
-| `--enable-plugins` | Habilita `mateus.alttab` e `mateus.snappreview` e executa `omarchy restart shell` |
+| `--enable-plugins` | Habilita `mateus.{alttab,snappreview,windowmenu,desktopmenu,overview}` e executa `omarchy restart shell` |
 | `--all` | Ativa todas as opções acima |
 
 ---

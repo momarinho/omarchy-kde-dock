@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# KDE-style "Peek at Desktop" (Show Desktop) toggle for Hyprland.
+# First call minimizes all mapped regular windows on the focused workspace to
+# special:minimized (tagged for restoration). Second call restores them and
+# returns focus to the previously active window without warping the pointer.
+
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/kde-show-desktop"
+mkdir -p "$STATE_DIR"
+
+WS_ID="$(hyprctl monitors -j | jq -r 'first(.[] | select(.focused == true) | .activeWorkspace.id) // empty')"
+if [[ ! "$WS_ID" =~ ^[0-9]+$ ]] || (( WS_ID < 1 )); then
+  exit 0
+fi
+
+STATE_FILE="$STATE_DIR/ws-${WS_ID}.json"
+TAG="kde-show-desktop-ws-${WS_ID}"
+
+CLIENTS_JSON="$(hyprctl clients -j 2>/dev/null || echo '[]')"
+
+# Collect currently visible, mapped windows on the focused workspace.
+VISIBLE_JSON="$(jq -c --argjson ws "$WS_ID" '
+  [ .[]
+    | select((.mapped // false) == true)
+    | select((.hidden // false) == false)
+    | select((.workspace.id // -1) == $ws)
+    | select(((.workspace.name // "") | startswith("special:")) | not)
+  ]
+' <<< "$CLIENTS_JSON")"
+
+VISIBLE_COUNT="$(jq 'length' <<< "$VISIBLE_JSON")"
+
+unset_no_anim_later() {
+  local -a addrs=("$@")
+  (( ${#addrs[@]} > 0 )) || return 0
+  (
+    sleep 0.25
+    for a in "${addrs[@]}"; do
+      hyprctl dispatch "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"unset\", window = \"address:$a\" })" >/dev/null 2>&1 || true
+    done
+  ) >/dev/null 2>&1 &
+}
+
+if (( VISIBLE_COUNT > 0 )); then
+  # Save active window on this workspace + all visible addresses (bottom-to-top order).
+  ACTIVE_ADDR="$(jq -r '
+    (sort_by(.focusHistoryID // 999999) | first | .address) // ""
+  ' <<< "$VISIBLE_JSON")"
+
+  ADDRS_JSON="$(jq -c '[ .[].address | select(. != null and . != "") ]' <<< "$VISIBLE_JSON")"
+
+  jq -cn \
+    --arg active "$ACTIVE_ADDR" \
+    --argjson addresses "$ADDRS_JSON" \
+    '{ active: $active, addresses: $addresses }' > "$STATE_FILE"
+
+  declare -a MOVED_ADDRS=()
+  while IFS= read -r addr; do
+    [[ "$addr" =~ ^0x[0-9a-fA-F]+$ ]] || continue
+    target="window = \"address:$addr\""
+    hyprctl dispatch "hl.dsp.window.tag({ tag = \"+${TAG}\", $target })" >/dev/null 2>&1 || true
+    hyprctl dispatch "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", $target })" >/dev/null 2>&1 || true
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, $target })" >/dev/null 2>&1 || true
+    MOVED_ADDRS+=("$addr")
+  done < <(jq -r '.[]' <<< "$ADDRS_JSON")
+
+  if (( ${#MOVED_ADDRS[@]} > 0 )); then
+    unset_no_anim_later "${MOVED_ADDRS[@]}"
+  fi
+  exit 0
+fi
+
+# No visible windows on the workspace: restore saved ones if state exists.
+if [[ -f "$STATE_FILE" ]]; then
+  SAVED_ACTIVE="$(jq -r '.active // ""' "$STATE_FILE" 2>/dev/null || echo "")"
+  SAVED_ADDRS="$(jq -c '.addresses // []' "$STATE_FILE" 2>/dev/null || echo '[]')"
+
+  # Keep only addresses that are still minimized on special:minimized.
+  TO_RESTORE_JSON="$(jq -c --argjson saved "$SAVED_ADDRS" '
+    ($saved | map(ascii_downcase)) as $want |
+    [ .[]
+      | select((.workspace.name // "") == "special:minimized")
+      | select(((.address // "") | ascii_downcase) as $a | ($want | index($a)) != null)
+      | { address: .address, floating: (.floating // false), tags: (.tags // []) }
+    ]
+  ' <<< "$CLIENTS_JSON")"
+
+  RESTORE_COUNT="$(jq 'length' <<< "$TO_RESTORE_JSON")"
+  if (( RESTORE_COUNT > 0 )); then
+    declare -a RESTORED_ADDRS=()
+    FIRST_ADDR=""
+    FOCUS_TARGET=""
+    SAVED_ACTIVE_LC="$(tr '[:upper:]' '[:lower:]' <<< "$SAVED_ACTIVE")"
+
+    while IFS=$'\t' read -r addr is_float; do
+      [[ "$addr" =~ ^0x[0-9a-fA-F]+$ ]] || continue
+      [[ -z "$FIRST_ADDR" ]] && FIRST_ADDR="$addr"
+      addr_lc="$(tr '[:upper:]' '[:lower:]' <<< "$addr")"
+      if [[ -n "$SAVED_ACTIVE_LC" && "$addr_lc" == "$SAVED_ACTIVE_LC" ]]; then
+        FOCUS_TARGET="$addr"
+      fi
+
+      target="window = \"address:$addr\""
+      hyprctl dispatch "hl.dsp.window.tag({ tag = \"-${TAG}\", $target })" >/dev/null 2>&1 || true
+      hyprctl dispatch "hl.dsp.window.set_prop({ prop = \"no_anim\", value = \"1\", $target })" >/dev/null 2>&1 || true
+      hyprctl dispatch "hl.dsp.window.move({ workspace = \"${WS_ID}\", follow = false, $target })" >/dev/null 2>&1 || true
+      if [[ "$is_float" == "true" ]]; then
+        hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", $target })" >/dev/null 2>&1 || true
+      fi
+      RESTORED_ADDRS+=("$addr")
+    done < <(jq -r '.[] | "\(.address)\t\(.floating)"' <<< "$TO_RESTORE_JSON")
+
+    [[ -z "$FOCUS_TARGET" ]] && FOCUS_TARGET="$FIRST_ADDR"
+    if [[ "$FOCUS_TARGET" =~ ^0x[0-9a-fA-F]+$ ]]; then
+      hyprctl dispatch "hl.dsp.focus({ window = \"address:$FOCUS_TARGET\" })" >/dev/null 2>&1 || true
+      hyprctl dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:$FOCUS_TARGET\" })" >/dev/null 2>&1 || true
+    fi
+
+    if (( ${#RESTORED_ADDRS[@]} > 0 )); then
+      unset_no_anim_later "${RESTORED_ADDRS[@]}"
+    fi
+  fi
+
+  rm -f "$STATE_FILE"
+fi

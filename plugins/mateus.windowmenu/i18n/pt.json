@@ -1,0 +1,22 @@
+{
+  "keepAbove": "Manter acima das outras",
+  "maximize": "Maximizar",
+  "fullscreen": "Ecrã inteiro",
+  "minimize": "Minimizar",
+  "floating": "Flutuante",
+  "centerWindow": "Centrar janela",
+  "quickTile": "Encaixar janela",
+  "tileLeft": "Metade esquerda",
+  "tileRight": "Metade direita",
+  "tileTopLeft": "Superior esquerda",
+  "tileBottomLeft": "Inferior esquerda",
+  "tileTopRight": "Superior direita",
+  "tileBottomRight": "Inferior direita",
+  "tileMax": "Maximizar",
+  "tileRestore": "Restaurar / Centrar",
+  "opacity": "Opacidade",
+  "moveToWorkspace": "Mover para área de trabalho",
+  "moveToMonitor": "Mover para monitor",
+  "workspaceN": "Área de trabalho %1",
+  "closeWindow": "Fechar"
+}

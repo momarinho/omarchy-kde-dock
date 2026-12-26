@@ -83,10 +83,26 @@ var CUSTOM_STRINGS = {
     noPreviewLabel: "No preview",
     keepAbove: "Keep above others",
     maximize: "Maximize",
+    fullscreen: "Fullscreen",
     minimize: "Minimize",
     floating: "Floating",
+    centerWindow: "Center window",
+    quickTile: "Quick Tile",
+    tileLeft: "Left half",
+    tileRight: "Right half",
+    tileTopLeft: "Top-left quarter",
+    tileBottomLeft: "Bottom-left quarter",
+    tileTopRight: "Top-right quarter",
+    tileBottomRight: "Bottom-right quarter",
+    tileMax: "Maximize",
+    tileRestore: "Restore / Center",
+    opacity: "Opacity",
     moveToWorkspace: "Move to workspace",
-    workspaceN: "Workspace %1"
+    moveToMonitor: "Move to monitor",
+    workspaceN: "Workspace %1",
+    showDesktopButton: "Show Desktop button",
+    showDesktop: "Show Desktop",
+    windowOverview: "Window Overview"
   },
   "pt-BR": {
     extendToEdges: "Estender até as bordas",
@@ -107,10 +123,26 @@ var CUSTOM_STRINGS = {
     noPreviewLabel: "Sem prévia",
     keepAbove: "Manter acima das outras",
     maximize: "Maximizar",
+    fullscreen: "Tela cheia",
     minimize: "Minimizar",
     floating: "Flutuante",
+    centerWindow: "Centralizar janela",
+    quickTile: "Encaixar janela",
+    tileLeft: "Metade esquerda",
+    tileRight: "Metade direita",
+    tileTopLeft: "Superior esquerda",
+    tileBottomLeft: "Inferior esquerda",
+    tileTopRight: "Superior direita",
+    tileBottomRight: "Inferior direita",
+    tileMax: "Maximizar",
+    tileRestore: "Restaurar / Centralizar",
+    opacity: "Opacidade",
     moveToWorkspace: "Mover para área de trabalho",
-    workspaceN: "Área de trabalho %1"
+    moveToMonitor: "Mover para monitor",
+    workspaceN: "Área de trabalho %1",
+    showDesktopButton: "Botão Mostrar área de trabalho",
+    showDesktop: "Mostrar área de trabalho",
+    windowOverview: "Visão geral de janelas"
   },
   pt: {
     extendToEdges: "Estender até às bordas",
@@ -131,11 +163,66 @@ var CUSTOM_STRINGS = {
     noPreviewLabel: "Sem prévia",
     keepAbove: "Manter acima das outras",
     maximize: "Maximizar",
+    fullscreen: "Ecrã inteiro",
     minimize: "Minimizar",
     floating: "Flutuante",
+    centerWindow: "Centrar janela",
+    quickTile: "Encaixar janela",
+    tileLeft: "Metade esquerda",
+    tileRight: "Metade direita",
+    tileTopLeft: "Superior esquerda",
+    tileBottomLeft: "Inferior esquerda",
+    tileTopRight: "Superior direita",
+    tileBottomRight: "Inferior direita",
+    tileMax: "Maximizar",
+    tileRestore: "Restaurar / Centrar",
+    opacity: "Opacidade",
     moveToWorkspace: "Mover para área de trabalho",
-    workspaceN: "Área de trabalho %1"
+    moveToMonitor: "Mover para monitor",
+    workspaceN: "Área de trabalho %1",
+    showDesktopButton: "Botão Mostrar área de trabalho",
+    showDesktop: "Mostrar área de trabalho",
+    windowOverview: "Visão geral de janelas"
   }
+}
+
+var OPACITY_PRESETS = [1.0, 0.9, 0.8, 0.7]
+var QUICK_TILE_ACTIONS = [
+  "snap-left",
+  "snap-right",
+  "snap-top_left",
+  "snap-bottom_left",
+  "snap-top_right",
+  "snap-bottom_right",
+  "snap-max",
+  "down"
+]
+
+function monitorWorkspaceChoices(currentWorkspaceId, allWorkspaceIds) {
+  var cur = Number(currentWorkspaceId)
+  var block = isFinite(cur) && Math.floor(cur) === cur && cur >= 1 ? Math.floor((cur - 1) / 10) : 0
+  var blockStart = block * 10 + 1
+  var blockEnd = block * 10 + 10
+  var seen = {}
+  var out = []
+
+  for (var slot = 1; slot <= 5; slot++) {
+    var baseId = block * 10 + slot
+    seen[baseId] = true
+    out.push({ id: baseId, label: String(slot) })
+  }
+
+  var list = allWorkspaceIds || []
+  for (var i = 0; i < list.length; i++) {
+    var id = Number(list[i])
+    if (isFinite(id) && Math.floor(id) === id && id >= blockStart && id <= blockEnd && !seen[id]) {
+      seen[id] = true
+      out.push({ id: id, label: String(id - block * 10) })
+    }
+  }
+
+  out.sort(function(a, b) { return a.id - b.id })
+  return out
 }
 
 function workspaceChoices(workspaces) {
@@ -439,6 +526,9 @@ if (typeof module !== "undefined") {
     truncateLabel: truncateLabel,
     cycleIndex: cycleIndex,
     nextBackground: nextBackground,
+    OPACITY_PRESETS: OPACITY_PRESETS,
+    QUICK_TILE_ACTIONS: QUICK_TILE_ACTIONS,
+    monitorWorkspaceChoices: monitorWorkspaceChoices,
     workspaceChoices: workspaceChoices,
     tr: tr,
     isVertical: isVertical,

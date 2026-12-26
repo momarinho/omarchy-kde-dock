@@ -1,0 +1,12 @@
+{
+  "scopeCurrent": "Current",
+  "scopeAll": "All",
+  "searchPlaceholder": "Type to filter windows…",
+  "hotCornerOn": "Hot corner: On",
+  "hotCornerOff": "Hot corner: Off",
+  "minimized": "Minimized",
+  "dropdown": "%1",
+  "workspace": "WS %1",
+  "noWindows": "No matching windows",
+  "hint": "Click to focus · Middle-click to close · Right-click for window menu · Esc to close"
+}

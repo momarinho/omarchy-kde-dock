@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "mateus.overview",
+  "name": "KDE Window Overview",
+  "version": "1.0.0",
+  "author": "mateus",
+  "description": "KDE Plasma-style Present Windows overview with live thumbnails, search, workspace filters, and top-left hot corner",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Overview.qml"
+  }
+}

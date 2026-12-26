@@ -12,6 +12,7 @@ LOOKNFEEL_LUA="$HYPR_DIR/looknfeel.lua"
 
 WITH_BINDINGS=0
 WITH_LOOKNFEEL=0
+WITH_BREEZE=0
 FLOATING_DEFAULT=0
 ENABLE_PLUGINS=0
 
@@ -19,15 +20,17 @@ usage() {
   cat <<'EOF'
 Uso: install-kde-floating.sh [opções]
 
-Sem opções: copia window-state.lua, kde-floating.lua, scripts em ~/.local/bin/,
-plugins mateus.{alttab,snappreview} e ajusta os require() no hyprland.lua.
+Sem opções: copia window-state.lua, kde-floating.lua, kde-titlebar.lua, kde-breeze.lua,
+scripts em ~/.local/bin/, plugins mateus.{alttab,snappreview,windowmenu,desktopmenu,overview}
+e ajusta os require() no hyprland.lua.
 
 Opções:
   --with-bindings     Adiciona/atualiza o bloco de atalhos em bindings.lua (com backup)
   --with-looknfeel    Adiciona/atualiza extend_border_grab_area e dim_inactive em looknfeel.lua (com backup)
+  --with-breeze       Carrega hypr/kde-breeze.lua (cantos arredondados, sombras e animações suaves)
   --floating-default  Define floating como layout padrão dos workspaces
-  --enable-plugins    Ativa mateus.alttab e mateus.snappreview e reinicia a shell
-  --all               Ativa todas as opções acima
+  --enable-plugins    Ativa mateus.{alttab,snappreview,windowmenu,desktopmenu,overview} e reinicia a shell
+  --all               Ativa todas as opções visuais e plugins (--with-breeze --enable-plugins --floating-default --with-looknfeel --with-bindings)
   -h, --help          Mostra esta ajuda
 EOF
 }
@@ -36,11 +39,13 @@ for arg in "$@"; do
   case "$arg" in
     --with-bindings) WITH_BINDINGS=1 ;;
     --with-looknfeel) WITH_LOOKNFEEL=1 ;;
+    --with-breeze) WITH_BREEZE=1 ;;
     --floating-default) FLOATING_DEFAULT=1 ;;
     --enable-plugins) ENABLE_PLUGINS=1 ;;
     --all)
       WITH_BINDINGS=1
       WITH_LOOKNFEEL=1
+      WITH_BREEZE=1
       FLOATING_DEFAULT=1
       ENABLE_PLUGINS=1
       ;;
@@ -67,13 +72,14 @@ mkdir -p "$HYPR_DIR" "$BIN_DIR" "$OMARCHY_PLUGINS_DIR"
 
 cp "$PLUGIN_DIR/hypr/kde-floating.lua" "$HYPR_DIR/kde-floating.lua"
 cp "$PLUGIN_DIR/hypr/kde-titlebar.lua" "$HYPR_DIR/kde-titlebar.lua"
+cp "$PLUGIN_DIR/hypr/kde-breeze.lua" "$HYPR_DIR/kde-breeze.lua"
 cp "$PLUGIN_DIR/hypr/window-state.lua" "$HYPR_DIR/window-state.lua"
 
-for script in kde-maximize kde-pin kde-quicktile kde-edgesnap kde-unminimize; do
+for script in kde-maximize kde-pin kde-quicktile kde-edgesnap kde-unminimize kde-show-desktop; do
   install -m 0755 "$PLUGIN_DIR/scripts/$script" "$BIN_DIR/$script"
 done
 
-for companion in mateus.alttab mateus.snappreview; do
+for companion in mateus.alttab mateus.snappreview mateus.windowmenu mateus.desktopmenu mateus.overview; do
   if [[ -d "$PLUGIN_DIR/plugins/$companion" ]]; then
     rm -rf "$OMARCHY_PLUGINS_DIR/$companion"
     cp -r "$PLUGIN_DIR/plugins/$companion" "$OMARCHY_PLUGINS_DIR/$companion"
@@ -262,13 +268,38 @@ else:
 PY
 fi
 
+if (( WITH_BREEZE )) && [[ -f "$HYPRLAND_LUA" ]]; then
+  python3 - "$HYPRLAND_LUA" <<'PY'
+import pathlib, re, sys
+
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+br_pat = re.compile(r'^[ \t]*require\("hypr\.kde-breeze"\)[ \t]*$', re.MULTILINE)
+tb_pat = re.compile(r'^[ \t]*require\("hypr\.kde-titlebar"\)[ \t]*$', re.MULTILINE)
+tg_pat = re.compile(r'^[ \t]*require\("default\.hypr\.toggles"\)[ \t]*$', re.MULTILINE)
+if not br_pat.search(text):
+    anchor = tb_pat.search(text) or tg_pat.search(text)
+    if anchor:
+        end = anchor.end()
+        text = text[:end] + '\nrequire("hypr.kde-breeze")' + text[end:]
+    else:
+        if not text.endswith("\n"):
+            text += "\n"
+        text += '\nrequire("hypr.kde-breeze")\n'
+    text = re.sub(r'\n{3,}', '\n\n', text)
+    path.write_text(text)
+    print("Adicionado require(\"hypr.kde-breeze\") ao hyprland.lua.")
+PY
+fi
+
 if (( FLOATING_DEFAULT )) && command -v omarchy >/dev/null 2>&1; then
   omarchy hyprland workspace layout default floating
 fi
 
 if (( ENABLE_PLUGINS )) && command -v omarchy >/dev/null 2>&1; then
-  omarchy plugin enable mateus.alttab
-  omarchy plugin enable mateus.snappreview
+  for p in mateus.alttab mateus.snappreview mateus.windowmenu mateus.desktopmenu mateus.overview; do
+    omarchy plugin enable "$p"
+  done
 fi
 
 if command -v hyprctl >/dev/null 2>&1; then
@@ -284,11 +315,11 @@ if (( ENABLE_PLUGINS )) && command -v omarchy >/dev/null 2>&1; then
   omarchy restart shell
 fi
 
-echo "Preset KDE floating instalado em $HYPR_DIR/{window-state,kde-floating}.lua"
-echo "Scripts instalados em $BIN_DIR/kde-{maximize,quicktile,edgesnap,unminimize}"
-echo "Plugins copiados para $OMARCHY_PLUGINS_DIR/{mateus.alttab,mateus.snappreview}"
+echo "Preset KDE instalado em $HYPR_DIR/{window-state,kde-floating,kde-titlebar,kde-breeze}.lua"
+echo "Scripts instalados em $BIN_DIR/kde-{maximize,pin,quicktile,edgesnap,unminimize,show-desktop}"
+echo "Plugins copiados para $OMARCHY_PLUGINS_DIR/mateus.{alttab,snappreview,windowmenu,desktopmenu,overview}"
 if (( ! ENABLE_PLUGINS )); then
-  echo "Para ativar os plugins: omarchy plugin enable mateus.alttab && omarchy plugin enable mateus.snappreview && omarchy restart shell"
+  echo "Para ativar os plugins: omarchy plugin enable mateus.alttab mateus.snappreview mateus.windowmenu mateus.desktopmenu mateus.overview && omarchy restart shell"
 fi
 if (( ! WITH_BINDINGS )); then
   echo "Dica: use --with-bindings (ou --all) para adicionar os atalhos automaticamente em bindings.lua."

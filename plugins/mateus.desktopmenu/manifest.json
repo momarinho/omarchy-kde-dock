@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "mateus.desktopmenu",
+  "name": "KDE Desktop Context Menu",
+  "version": "1.0.0",
+  "author": "mateus",
+  "description": "KDE-style right-click context menu on the empty desktop wallpaper",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "DesktopMenu.qml"
+  }
+}

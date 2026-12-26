@@ -82,6 +82,7 @@ Item {
   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
   readonly property bool extend: dockConfig.extend === true
   readonly property bool windowPreviews: dockConfig.windowPreviews !== false
+  readonly property bool showDesktopButton: dockConfig.showDesktopButton !== false
   readonly property string align: DockModel.normalizeAlign(dockConfig.align)
   readonly property string iconSize: DockModel.normalizeIconSize(dockConfig.iconSize)
   // Auto unless set to glassy or none, or turned on or off as the
@@ -175,6 +176,8 @@ Item {
         minimized: minimized,
         floating: !!(ipc && ipc.floating),
         pinned: !!(ipc && ipc.pinned),
+        fullscreen: ipc && typeof ipc.fullscreen === "number" ? ipc.fullscreen : 0,
+        monitorId: ipc && typeof ipc.monitor === "number" ? ipc.monitor : -1,
         address: toplevels[i].address,
         toplevel: toplevel
       })
@@ -451,6 +454,74 @@ Item {
     Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + id + "\", follow = false, " + target + " })")
     Hyprland.refreshToplevels()
     toplevelRefreshTimer.restart()
+  }
+
+  function toggleFullscreenWindow(winData) {
+    var addr = root.validAddress(winData)
+    if (!addr) return
+    Hyprland.dispatch("hl.dsp.window.fullscreen({ mode = \"fullscreen\", action = \"toggle\", window = \"address:" + addr + "\" })")
+    Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
+  }
+
+  function centerWindow(winData) {
+    var addr = root.validAddress(winData)
+    if (!addr) return
+    var target = "window = \"address:" + addr + "\""
+    if (!winData.floating) {
+      Hyprland.dispatch("hl.dsp.window.float({ action = \"on\", " + target + " })")
+    }
+    Hyprland.dispatch("hl.dsp.window.center({ " + target + " })")
+    Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
+  }
+
+  function quickTileWindow(winData, action) {
+    var addr = root.validAddress(winData)
+    if (!addr || DockModel.QUICK_TILE_ACTIONS.indexOf(String(action || "")) < 0) return
+    var cmd = 'if [ -x "$HOME/.local/bin/kde-quicktile" ]; then "$HOME/.local/bin/kde-quicktile" "$1" "$2"; fi'
+    Util.execDetached("sh -c " + Util.shellQuote(cmd) + " _ " + Util.shellQuote(action) + " " + Util.shellQuote(addr))
+    toplevelRefreshTimer.restart()
+  }
+
+  function setWindowOpacity(winData, alpha) {
+    var addr = root.validAddress(winData)
+    var val = Number(alpha)
+    if (!addr || !isFinite(val) || DockModel.OPACITY_PRESETS.indexOf(val) < 0) return
+    var target = "window = \"address:" + addr + "\""
+    if (val >= 1) {
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity\", value = \"1\", " + target + " })")
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity_inactive\", value = \"1\", " + target + " })")
+    } else {
+      var inactive = Math.max(0.5, Number((val - 0.05).toFixed(2)))
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opaque\", value = \"false\", " + target + " })")
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity\", value = \"" + val + "\", " + target + " })")
+      Hyprland.dispatch("hl.dsp.window.set_prop({ prop = \"opacity_inactive\", value = \"" + inactive + "\", " + target + " })")
+    }
+    Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
+  }
+
+  function moveWindowToMonitor(winData, monitorName) {
+    var addr = root.validAddress(winData)
+    var name = String(monitorName || "").trim()
+    if (!addr || !/^[A-Za-z0-9._-]+$/.test(name)) return
+    var target = "window = \"address:" + addr + "\""
+    if (winData.pinned) {
+      Hyprland.dispatch("hl.dsp.window.pin({ " + target + " })")
+    }
+    Hyprland.dispatch("hl.dsp.window.move({ monitor = \"" + name + "\", " + target + " })")
+    Hyprland.refreshToplevels()
+    toplevelRefreshTimer.restart()
+  }
+
+  function showDesktop() {
+    var cmd = 'if [ -x "$HOME/.local/bin/kde-show-desktop" ]; then "$HOME/.local/bin/kde-show-desktop"; fi'
+    Util.execDetached("sh -c " + Util.shellQuote(cmd))
+  }
+
+  function openOverview() {
+    Util.execDetached("omarchy-shell -q mateus.overview toggle")
   }
 
   function closeWindow(window) {

@@ -27,6 +27,7 @@ PanelWindow {
   readonly property bool vertical: dock ? dock.vertical : false
   readonly property bool extend: !!dock && dock.extend
   readonly property bool windowPreviews: !dock || dock.windowPreviews
+  readonly property bool showDesktopButton: !dock || dock.showDesktopButton
   readonly property string align: dock ? dock.align : "center"
   readonly property var monitor: Hyprland.monitorFor(screen)
   readonly property var workspace: monitor ? monitor.activeWorkspace : null
@@ -145,7 +146,7 @@ PanelWindow {
   readonly property real pulseOpacity: 0.7
   // Room inward of the dock for its menus and KDE-style window previews.
   readonly property int popupRoom: Math.max(
-    Style.spacing.popupRowHeight * 13 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2,
+    Style.spacing.popupRowHeight * 18 + Style.spacing.sm * 2 + Style.normalBorderWidth * 2 + gap * 2,
     window.windowPreviews ? Math.round(Style.space(window.vertical ? 236 : 184)) + gap * 2 : 0
   )
   // A submenu opens beside the menu, which a vertical dock needs the width for.
@@ -458,6 +459,7 @@ PanelWindow {
     item: window.contentShown ? (window.extend ? extendHitArea : body) : null
 
     Region { item: window.contentShown && window.extend ? body : null }
+    Region { item: window.contentShown && !window.extend && window.showDesktopButton ? floatingPeekButton : null }
     Region { item: window.shown && window.autohide ? edgeTrigger : null }
     Region { item: menu.visible ? menu : null }
     Region { item: submenu.visible ? submenu : null }
@@ -622,6 +624,83 @@ PanelWindow {
           window.dock.cycleBackground()
           event.accepted = true
         }
+      }
+    }
+
+    // KDE-style "Peek at Desktop" strip pinned to the far edge of the extended dock.
+    Item {
+      id: extendedPeekButton
+      visible: window.showDesktopButton
+      z: 3
+      x: window.vertical ? 0 : parent.width - width
+      y: window.vertical ? parent.height - height : 0
+      width: window.vertical ? parent.width : Style.space(12)
+      height: window.vertical ? Style.space(12) : parent.height
+
+      Rectangle {
+        anchors.left: parent.left
+        anchors.top: parent.top
+        width: window.vertical ? parent.width : 1
+        height: window.vertical ? 1 : parent.height
+        color: Util.alpha(Commons.Color.bar.text, 0.28)
+      }
+
+      Rectangle {
+        anchors.fill: parent
+        color: extendedPeekMouse.containsMouse
+          ? Util.alpha(Commons.Color.accent, 0.42)
+          : Util.alpha(Commons.Color.bar.text, 0.08)
+        Behavior on color { ColorAnimation { duration: Style.duration(100) } }
+      }
+
+      MouseArea {
+        id: extendedPeekMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        acceptedButtons: Qt.LeftButton
+        onClicked: function(event) {
+          event.accepted = true
+          if (window.dock) window.dock.showDesktop()
+        }
+      }
+    }
+  }
+
+  // Compact "Peek at Desktop" pill beside non-extended docks.
+  Rectangle {
+    id: floatingPeekButton
+    visible: window.showDesktopButton && window.contentShown && !window.extend
+    z: 2
+    radius: Math.max(2, Math.round(Style.cornerRadius * 0.5))
+    color: floatingPeekMouse.containsMouse
+      ? Util.alpha(Commons.Color.accent, 0.45)
+      : Util.alpha(Commons.Color.background, 0.45)
+    border.width: 1
+    border.color: floatingPeekMouse.containsMouse
+      ? Commons.Color.accent
+      : Util.alpha(Commons.Color.bar.text, 0.25)
+    width: window.vertical ? window.slotSize - Style.spacing.sm * 2 : Style.space(10)
+    height: window.vertical ? Style.space(10) : window.slotSize - shelf.inset * 2
+    x: window.vertical
+      ? body.x + window.leftInset + Style.spacing.sm
+      : Math.min(window.width - width - window.gap, body.x + body.width + Style.spacing.xs)
+    y: window.vertical
+      ? Math.min(window.height - height - window.gap, body.y + body.height + Style.spacing.xs)
+      : body.y + window.topInset + shelf.inset
+    opacity: body.opacity
+
+    Behavior on color { ColorAnimation { duration: Style.duration(100) } }
+
+    MouseArea {
+      id: floatingPeekMouse
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      acceptedButtons: Qt.LeftButton
+      onClicked: function(event) {
+        event.accepted = true
+        if (window.dock) window.dock.showDesktop()
       }
     }
   }
@@ -1268,6 +1347,47 @@ PanelWindow {
         }
       }
 
+      PopupMenuRow {
+        id: showDesktopButtonRow
+        visible: window.settingsMenu
+        text: window.tr("showDesktopButton")
+        checked: window.showDesktopButton
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock) window.dock.setDockOption("showDesktopButton", !window.showDesktopButton)
+          window.closeMenu()
+        }
+      }
+
+      Rectangle {
+        visible: window.settingsMenu
+        width: parent.width
+        height: 1
+        color: Util.alpha(Commons.Color.popups.text, 0.14)
+      }
+
+      PopupMenuRow {
+        id: overviewRow
+        visible: window.settingsMenu
+        text: window.tr("windowOverview")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock) window.dock.openOverview()
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        id: showDesktopRow
+        visible: window.settingsMenu
+        text: window.tr("showDesktop")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock) window.dock.showDesktop()
+          window.closeMenu()
+        }
+      }
+
       Repeater {
         model: menu.hasEntry && menu.item && menu.item.windows.length > 1 ? menu.item.windows : []
 
@@ -1314,6 +1434,17 @@ PanelWindow {
       }
 
       PopupMenuRow {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("fullscreen")
+        checked: !!(menu.targetWindow && (menu.targetWindow.fullscreen || 0) >= 2)
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock && menu.targetWindow) window.dock.toggleFullscreenWindow(menu.targetWindow)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
         visible: !window.settingsMenu && menu.running && !!menu.targetWindow && !menu.targetWindow.minimized
         text: window.tr("minimize")
         onHoveredChanged: if (hovered) window.openSubmenu = ""
@@ -1335,6 +1466,38 @@ PanelWindow {
       }
 
       PopupMenuRow {
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("centerWindow")
+        onHoveredChanged: if (hovered) window.openSubmenu = ""
+        onTriggered: {
+          if (window.dock && menu.targetWindow) window.dock.centerWindow(menu.targetWindow)
+          window.closeMenu()
+        }
+      }
+
+      PopupMenuRow {
+        id: quickTileRow
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("quickTile")
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "quickTile"
+        onHoveredChanged: if (hovered) window.openSubmenu = "quickTile"
+        onTriggered: window.openSubmenu = "quickTile"
+      }
+
+      PopupMenuRow {
+        id: opacityRow
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow
+        text: window.tr("opacity")
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "opacity"
+        onHoveredChanged: if (hovered) window.openSubmenu = "opacity"
+        onTriggered: window.openSubmenu = "opacity"
+      }
+
+      PopupMenuRow {
         id: moveWorkspaceRow
         visible: !window.settingsMenu && menu.running && !!menu.targetWindow
         text: window.tr("moveToWorkspace")
@@ -1343,6 +1506,17 @@ PanelWindow {
         highlighted: window.openSubmenu === "workspace"
         onHoveredChanged: if (hovered) window.openSubmenu = "workspace"
         onTriggered: window.openSubmenu = "workspace"
+      }
+
+      PopupMenuRow {
+        id: moveMonitorRow
+        visible: !window.settingsMenu && menu.running && !!menu.targetWindow && Hyprland.monitors.values.length > 1
+        text: window.tr("moveToMonitor")
+        submenu: true
+        submenuBefore: window.submenuBefore
+        highlighted: window.openSubmenu === "monitor"
+        onHoveredChanged: if (hovered) window.openSubmenu = "monitor"
+        onTriggered: window.openSubmenu = "monitor"
       }
 
       Rectangle {
@@ -1404,10 +1578,13 @@ PanelWindow {
       : window.openSubmenu === "background" ? backgroundRow
       : window.openSubmenu === "align" ? alignRow
       : window.openSubmenu === "iconSize" ? iconSizeRow
+      : window.openSubmenu === "quickTile" ? quickTileRow
+      : window.openSubmenu === "opacity" ? opacityRow
       : window.openSubmenu === "workspace" ? moveWorkspaceRow
+      : window.openSubmenu === "monitor" ? moveMonitorRow
       : null
 
-    visible: menu.visible && !!row && (window.settingsMenu || window.openSubmenu === "workspace")
+    visible: menu.visible && !!row && (window.settingsMenu || window.openSubmenu === "workspace" || window.openSubmenu === "quickTile" || window.openSubmenu === "opacity" || window.openSubmenu === "monitor")
     width: Math.max(Style.space(140), Math.ceil(widestOf(true))) + padding * 2
     height: submenuColumn.implicitHeight + padding * 2
     x: window.submenuX(submenu)
@@ -1528,18 +1705,78 @@ PanelWindow {
       }
 
       Repeater {
+        model: window.openSubmenu === "quickTile"
+          ? [
+              ["snap-left", window.tr("tileLeft")],
+              ["snap-right", window.tr("tileRight")],
+              ["snap-top_left", window.tr("tileTopLeft")],
+              ["snap-bottom_left", window.tr("tileBottomLeft")],
+              ["snap-top_right", window.tr("tileTopRight")],
+              ["snap-bottom_right", window.tr("tileBottomRight")],
+              ["snap-max", window.tr("tileMax")],
+              ["down", window.tr("tileRestore")]
+            ]
+          : []
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "quickTile"
+          text: modelData[1]
+          onTriggered: {
+            if (window.dock && menu.targetWindow) window.dock.quickTileWindow(menu.targetWindow, modelData[0])
+            window.closeMenu()
+          }
+        }
+      }
+
+      Repeater {
+        model: window.openSubmenu === "opacity" ? DockModel.OPACITY_PRESETS : []
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "opacity"
+          text: Math.round(Number(modelData) * 100) + "%"
+          onTriggered: {
+            if (window.dock && menu.targetWindow) window.dock.setWindowOpacity(menu.targetWindow, Number(modelData))
+            window.closeMenu()
+          }
+        }
+      }
+
+      Repeater {
         model: window.openSubmenu === "workspace"
-          ? DockModel.workspaceChoices(Hyprland.workspaces.values.map(function(ws) { return ws.id }))
+          ? DockModel.monitorWorkspaceChoices(
+              menu.targetWindow && menu.targetWindow.workspaceId >= 1 ? menu.targetWindow.workspaceId : window.workspaceId,
+              Hyprland.workspaces.values.map(function(ws) { return ws.id })
+            )
           : []
 
         delegate: PopupMenuRow {
           required property var modelData
 
           visible: window.openSubmenu === "workspace"
-          text: window.tr("workspaceN").replace("%1", String(modelData))
-          checked: !!(menu.targetWindow && menu.targetWindow.workspaceId === modelData)
+          text: window.tr("workspaceN").replace("%1", String(modelData.label))
+          checked: !!(menu.targetWindow && menu.targetWindow.workspaceId === modelData.id)
           onTriggered: {
-            if (window.dock && menu.targetWindow) window.dock.moveWindowToWorkspace(menu.targetWindow, modelData)
+            if (window.dock && menu.targetWindow) window.dock.moveWindowToWorkspace(menu.targetWindow, modelData.id)
+            window.closeMenu()
+          }
+        }
+      }
+
+      Repeater {
+        model: window.openSubmenu === "monitor" ? Hyprland.monitors.values : []
+
+        delegate: PopupMenuRow {
+          required property var modelData
+
+          visible: window.openSubmenu === "monitor"
+          text: String(modelData.name || "")
+          checked: !!(menu.targetWindow && menu.targetWindow.monitorId === modelData.id)
+          onTriggered: {
+            if (window.dock && menu.targetWindow) window.dock.moveWindowToMonitor(menu.targetWindow, modelData.name)
             window.closeMenu()
           }
         }

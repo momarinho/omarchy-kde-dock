@@ -1,0 +1,22 @@
+{
+  "keepAbove": "Keep above others",
+  "maximize": "Maximize",
+  "fullscreen": "Fullscreen",
+  "minimize": "Minimize",
+  "floating": "Floating",
+  "centerWindow": "Center window",
+  "quickTile": "Quick Tile",
+  "tileLeft": "Left half",
+  "tileRight": "Right half",
+  "tileTopLeft": "Top-left quarter",
+  "tileBottomLeft": "Bottom-left quarter",
+  "tileTopRight": "Top-right quarter",
+  "tileBottomRight": "Bottom-right quarter",
+  "tileMax": "Maximize",
+  "tileRestore": "Restore / Center",
+  "opacity": "Opacity",
+  "moveToWorkspace": "Move to workspace",
+  "moveToMonitor": "Move to monitor",
+  "workspaceN": "Workspace %1",
+  "closeWindow": "Close"
+}

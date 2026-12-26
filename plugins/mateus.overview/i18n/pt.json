@@ -1,0 +1,12 @@
+{
+  "scopeCurrent": "Área atual",
+  "scopeAll": "Todas",
+  "searchPlaceholder": "Escreva para filtrar janelas…",
+  "hotCornerOn": "Canto ativo: Ligado",
+  "hotCornerOff": "Canto ativo: Desligado",
+  "minimized": "Minimizada",
+  "dropdown": "%1",
+  "workspace": "Área %1",
+  "noWindows": "Nenhuma janela encontrada",
+  "hint": "Clique para focar · Clique do meio fecha · Clique direito abre menu · Esc fecha"
+}

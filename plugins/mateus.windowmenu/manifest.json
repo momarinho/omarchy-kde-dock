@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "mateus.windowmenu",
+  "name": "KDE Window Operations Menu",
+  "version": "1.0.0",
+  "author": "mateus",
+  "description": "KDE-style window operations popup menu anchored to the titlebar menu button or IPC",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "WindowMenu.qml"
+  }
+}
