@@ -30,7 +30,7 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - `plugins/mateus.windowmenu`: menu completo de operações da janela ancorado na barra de título (acionado pelo botão `⋮`, clique direito no Overview ou IPC `omarchy-shell mateus.windowmenu toggle|openFor`).
 - `plugins/mateus.desktopmenu`: menu de clique direito no wallpaper vazio (`WlrLayer.Bottom` → popup em `WlrLayer.Overlay`); clique do meio abre a Visão Geral; duplo clique esquerdo preserva o seletor de papel de parede.
 - `plugins/mateus.overview`: Visão Geral / Present Windows com miniaturas reais (`ScreencopyView`), busca instantânea, alternância *Área atual* / *Todas*, pílulas de workspace/minimizadas, botões `▲`/`×`, clique direito para menu da janela e **Hot Corner no canto superior esquerdo** (ativado por padrão, alternável no topo do Overview).
-- `scripts/kde-quicktile`: Quick Tile por teclado (`left|right|up|down`) e direto (`snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right`), respeitando escala mista, `reserved`, `border_size`, `hyprbars` e clamp de tamanho mínimo (`applied_x/y/w/h`).
+- `scripts/kde-quicktile`: Quick Tile por teclado (`left|right|up|down`) e direto (`snap-max|snap-left|snap-right|snap-top_left|snap-bottom_left|snap-top_right|snap-bottom_right`), respeitando escala mista, `reserved`, `border_size`, `hyprbars` e clamp de tamanho mínimo (`applied_x/y/w/h`). No bloco de atalhos (`--with-bindings`), `SUPER + setas` é sensível ao layout: faz Quick Tile em janelas *floating* e foco direcional em *tiled* (`dwindle`/`scrolling`).
 - `scripts/kde-edgesnap`: snap de arraste com `SUPER + LMB` detectando bordas (`EDGE=20px`) e cantos (`CORNER=150px`). *(Limitação do Hyprland 0.57.2: não há evento Lua de início/fim do drag nativo pela barra `hyprbars`.)*
 - `scripts/kde-unminimize`: restaura a janela mais recentemente focada de `special:minimized` para o workspace ativo.
 - `hypr/window-state.lua`: persistência KDE-style (tamanho/posição por `class` em `~/.local/state/hypr-window-state/windows.tsv`, restaurando geometria pré-snap e aplicando cascata `+28px`). **Deve carregar antes de `require("hypr.kde-floating")` (ou `require("hypr.looknfeel")`) no `hyprland.lua`** — o instalador já garante essa ordem.
@@ -99,11 +99,22 @@ Caso prefira não usar `--with-bindings`:
 
 ```lua
 -- BEGIN omarchy-kde-dock bindings
--- KDE-style Quick Tile (substitui foco direcional nas setas).
-o.rebind("SUPER + LEFT", "Quick Tile left", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile left")
-o.rebind("SUPER + RIGHT", "Quick Tile right", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile right")
-o.rebind("SUPER + UP", "Quick Tile up / maximize", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile up")
-o.rebind("SUPER + DOWN", "Quick Tile down / restore / center", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile down")
+-- Setas adaptáveis ao layout: Quick Tile em janelas floating, foco direcional em tiled (dwindle/scrolling).
+local function smart_arrow(dir, tile_action)
+  return function()
+    local win = hl.get_active_window()
+    if win and win.floating then
+      hl.exec_cmd((os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile " .. tile_action)
+    else
+      hl.dispatch(hl.dsp.focus({ direction = dir }))
+    end
+  end
+end
+
+o.rebind("SUPER + LEFT", "Quick Tile left / Focus left", smart_arrow("l", "left"))
+o.rebind("SUPER + RIGHT", "Quick Tile right / Focus right", smart_arrow("r", "right"))
+o.rebind("SUPER + UP", "Quick Tile up / Focus up", smart_arrow("u", "up"))
+o.rebind("SUPER + DOWN", "Quick Tile down / Focus down", smart_arrow("d", "down"))
 
 -- Restaurar última janela minimizada de special:minimized para o workspace ativo.
 o.bind("SUPER + ALT + M", "Restore last minimized window", (os.getenv("HOME") or "") .. "/.local/bin/kde-unminimize")

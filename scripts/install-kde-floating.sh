@@ -160,11 +160,22 @@ BEGIN = "-- BEGIN omarchy-kde-dock bindings"
 END = "-- END omarchy-kde-dock bindings"
 
 BLOCK = f"""{BEGIN}
--- KDE-style Quick Tile (replaces SUPER + arrows directional focus).
-o.rebind("SUPER + LEFT", "Quick Tile left", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile left")
-o.rebind("SUPER + RIGHT", "Quick Tile right", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile right")
-o.rebind("SUPER + UP", "Quick Tile up / maximize", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile up")
-o.rebind("SUPER + DOWN", "Quick Tile down / restore / center", (os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile down")
+-- Layout-aware SUPER + arrows: Quick Tile on floating windows, directional focus on tiled (dwindle/scrolling).
+local function smart_arrow(dir, tile_action)
+  return function()
+    local win = hl.get_active_window()
+    if win and win.floating then
+      hl.exec_cmd((os.getenv("HOME") or "") .. "/.local/bin/kde-quicktile " .. tile_action)
+    else
+      hl.dispatch(hl.dsp.focus({{ direction = dir }}))
+    end
+  end
+end
+
+o.rebind("SUPER + LEFT", "Quick Tile left / Focus left", smart_arrow("l", "left"))
+o.rebind("SUPER + RIGHT", "Quick Tile right / Focus right", smart_arrow("r", "right"))
+o.rebind("SUPER + UP", "Quick Tile up / Focus up", smart_arrow("u", "up"))
+o.rebind("SUPER + DOWN", "Quick Tile down / Focus down", smart_arrow("d", "down"))
 
 -- Restore most recently minimized window from special:minimized to current workspace.
 o.bind("SUPER + ALT + M", "Restore last minimized window", (os.getenv("HOME") or "") .. "/.local/bin/kde-unminimize")
