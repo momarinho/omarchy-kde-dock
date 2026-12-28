@@ -423,11 +423,13 @@ Item {
           return (after + width <= overlay.width - Style.spacing.sm) ? after : Math.max(Style.spacing.sm, before)
         }
         y: {
-          var rowIdx = 0
+          var offsetY = 0
           for (var i = 0; i < root.menuItems.length; i++) {
-            if (root.menuItems[i].id === "layout") { rowIdx = i; break }
+            var item = root.menuItems[i]
+            if (item.id === "layout") break
+            offsetY += item.separator ? (Style.spacing.xs + 1) : Style.spacing.popupRowHeight
           }
-          var targetY = menu.y + menuCol.y + rowIdx * Style.spacing.popupRowHeight - contentTopInset
+          var targetY = menu.y + menuCol.y + offsetY - contentTopInset
           return Math.max(Style.spacing.sm, Math.min(overlay.height - height - Style.spacing.sm, targetY))
         }
         radius: Style.cornerRadius
