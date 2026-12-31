@@ -426,7 +426,7 @@ PanelWindow {
     // Long enough to cross a gap between the edge and the icons, no longer.
     interval: 150
     onTriggered: {
-      if (!bodyHover.hovered && !edgeTrigger.hovered && !shelfLayer.extendHovered && !window.menuOpen && !window.previewOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
+      if (!bodyHover.hovered && !edgeTrigger.hovered && !shelfLayer.extendHovered && !shelfLayer.peekHovered && !window.menuOpen && !window.previewOpen && !window.dragging && !window.movingDock && !window.holdOpen) window.revealed = false
     }
   }
 

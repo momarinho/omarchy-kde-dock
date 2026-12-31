@@ -13,6 +13,7 @@ Item {
   readonly property alias extendHitArea: extendHitArea
   readonly property alias floatingPeekButton: floatingPeekButton
   readonly property bool extendHovered: extendMouse.containsMouse
+  readonly property bool peekHovered: (floatingPeekButton.visible && floatingPeekMouse.containsMouse) || (extendedPeekButton.visible && extendedPeekMouse.containsMouse)
 
   // A glassy dock stands its icons on a see-through shelf of the theme's
   // background, which Hyprland blurs behind (the dock-glassy toggle, as for a
@@ -181,6 +182,10 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton
+        onContainsMouseChanged: {
+          if (containsMouse && dockWindow.dock && (dockWindow.dock.visibility === "dodge" || dockWindow.dock.visibility === "dodge-active")) Hyprland.refreshToplevels()
+          if (!containsMouse && dockWindow.autohide) dockWindow.restartHideTimer()
+        }
         onClicked: function(event) {
           event.accepted = true
           if (dockWindow.dock) dockWindow.dock.showDesktop()
@@ -190,18 +195,19 @@ Item {
   }
 
   // Invisible input target overlapping the integrated "Peek at Desktop" end-cap
-  // (keeps DockWindow.qml's mask Region working cleanly without a detached pill).
+  // flush against bodyItem so there is zero dead gap between the last icon and
+  // the end-cap (keeps DockWindow.qml's mask Region working without a detached pill).
   Item {
     id: floatingPeekButton
     visible: dockWindow.showDesktopButton && dockWindow.contentShown && !dockWindow.extend
     z: 2
-    width: dockWindow.vertical ? dockWindow.slotSize : shelf.peekSize
-    height: dockWindow.vertical ? shelf.peekSize : dockWindow.slotSize - shelf.inset * 2
+    width: dockWindow.vertical ? dockWindow.slotSize : shelf.peekSize + shelf.past
+    height: dockWindow.vertical ? shelf.peekSize + shelf.past : dockWindow.slotSize - shelf.inset * 2
     x: dockWindow.vertical
       ? bodyItem.x + dockWindow.leftInset
-      : bodyItem.x + bodyItem.width + shelf.past
+      : bodyItem.x + bodyItem.width
     y: dockWindow.vertical
-      ? bodyItem.y + bodyItem.height + shelf.past
+      ? bodyItem.y + bodyItem.height
       : bodyItem.y + dockWindow.topInset + shelf.inset
 
     MouseArea {
@@ -210,6 +216,10 @@ Item {
       hoverEnabled: true
       cursorShape: Qt.PointingHandCursor
       acceptedButtons: Qt.LeftButton
+      onContainsMouseChanged: {
+        if (containsMouse && dockWindow.dock && (dockWindow.dock.visibility === "dodge" || dockWindow.dock.visibility === "dodge-active")) Hyprland.refreshToplevels()
+        if (!containsMouse && dockWindow.autohide) dockWindow.restartHideTimer()
+      }
       onClicked: function(event) {
         event.accepted = true
         if (dockWindow.dock) dockWindow.dock.showDesktop()
