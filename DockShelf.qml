@@ -29,6 +29,8 @@ Item {
   Rectangle {
     readonly property int inset: dockWindow.iconInset - Style.spacing.sm
     readonly property int past: Style.spacing.xxs
+    readonly property bool hasIntegratedPeek: !dockWindow.extend && dockWindow.showDesktopButton
+    readonly property int peekSize: hasIntegratedPeek ? Style.space(18) : 0
 
     id: shelf
 
@@ -66,10 +68,63 @@ Item {
       : (dockWindow.vertical ? bodyItem.y - past : bodyItem.y + dockWindow.topInset + inset)
     width: dockWindow.extend
       ? (dockWindow.vertical ? dockWindow.slotSize + dockWindow.gap : dockWindow.width)
-      : (dockWindow.vertical ? dockWindow.slotSize : bodyItem.width + past * 2)
+      : (dockWindow.vertical ? dockWindow.slotSize : bodyItem.width + past * 2 + peekSize)
     height: dockWindow.extend
       ? (dockWindow.vertical ? dockWindow.height : dockWindow.slotSize + dockWindow.gap)
-      : (dockWindow.vertical ? bodyItem.height + past * 2 : dockWindow.slotSize - inset * 2)
+      : (dockWindow.vertical ? bodyItem.height + past * 2 + peekSize : dockWindow.slotSize - inset * 2)
+
+    // Seamless integrated "Peek at Desktop" end-cap following the exact pill curvature.
+    Item {
+      id: integratedPeekCap
+      visible: shelf.hasIntegratedPeek
+      x: dockWindow.vertical ? 1 : shelf.width - shelf.peekSize - 1
+      y: dockWindow.vertical ? shelf.height - shelf.peekSize - 1 : 1
+      width: dockWindow.vertical ? shelf.width - 2 : shelf.peekSize
+      height: dockWindow.vertical ? shelf.peekSize : shelf.height - 2
+      clip: true
+
+      // Rounded fill matching shelf's inner corner radius (flat on the divider side).
+      Rectangle {
+        readonly property real innerR: Math.max(0, shelf.radius - 1)
+        x: dockWindow.vertical ? 0 : -innerR
+        y: dockWindow.vertical ? -innerR : 0
+        width: dockWindow.vertical ? parent.width : parent.width + innerR
+        height: dockWindow.vertical ? parent.height + innerR : parent.height
+        radius: innerR
+        color: floatingPeekMouse.containsMouse
+          ? Util.alpha(Commons.Color.accent, 0.36)
+          : Util.alpha(Commons.Color.bar.text, 0.05)
+
+        Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+      }
+
+      // Subtle divider separating icons from the integrated end-cap.
+      Rectangle {
+        x: 0
+        y: dockWindow.vertical ? 0 : Math.round(parent.height * 0.22)
+        width: dockWindow.vertical ? Math.round(parent.width * 0.56) : 1
+        height: dockWindow.vertical ? 1 : Math.round(parent.height * 0.56)
+        anchors.horizontalCenter: dockWindow.vertical ? parent.horizontalCenter : undefined
+        color: floatingPeekMouse.containsMouse
+          ? Util.alpha(Commons.Color.accent, 0.65)
+          : Util.alpha(Commons.Color.bar.text, 0.16)
+
+        Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+      }
+
+      // Minimal centered grip mark inside the end-cap.
+      Rectangle {
+        anchors.centerIn: parent
+        width: dockWindow.vertical ? Style.space(14) : 2
+        height: dockWindow.vertical ? 2 : Style.space(14)
+        radius: 1
+        color: floatingPeekMouse.containsMouse
+          ? Commons.Color.accent
+          : Util.alpha(Commons.Color.bar.text, 0.42)
+
+        Behavior on color { ColorAnimation { duration: Style.duration(110) } }
+      }
+    }
   }
 
   // Interactive hit area across the full extended strip so right-click and
@@ -147,30 +202,20 @@ Item {
     }
   }
 
-  // Compact "Peek at Desktop" pill beside non-extended docks.
-  Rectangle {
+  // Invisible input target overlapping the integrated "Peek at Desktop" end-cap
+  // (keeps DockWindow.qml's mask Region working cleanly without a detached pill).
+  Item {
     id: floatingPeekButton
     visible: dockWindow.showDesktopButton && dockWindow.contentShown && !dockWindow.extend
     z: 2
-    radius: Math.max(2, Math.round(Style.cornerRadius * 0.5))
-    color: floatingPeekMouse.containsMouse
-      ? Util.alpha(Commons.Color.accent, 0.45)
-      : Util.alpha(Commons.Color.background, 0.45)
-    border.width: 1
-    border.color: floatingPeekMouse.containsMouse
-      ? Commons.Color.accent
-      : Util.alpha(Commons.Color.bar.text, 0.25)
-    width: dockWindow.vertical ? dockWindow.slotSize - Style.spacing.sm * 2 : Style.space(10)
-    height: dockWindow.vertical ? Style.space(10) : dockWindow.slotSize - shelf.inset * 2
+    width: dockWindow.vertical ? dockWindow.slotSize : shelf.peekSize
+    height: dockWindow.vertical ? shelf.peekSize : dockWindow.slotSize - shelf.inset * 2
     x: dockWindow.vertical
-      ? bodyItem.x + dockWindow.leftInset + Style.spacing.sm
-      : Math.min(dockWindow.width - width - dockWindow.gap, bodyItem.x + bodyItem.width + Style.spacing.xs)
+      ? bodyItem.x + dockWindow.leftInset
+      : bodyItem.x + bodyItem.width + shelf.past
     y: dockWindow.vertical
-      ? Math.min(dockWindow.height - height - dockWindow.gap, bodyItem.y + bodyItem.height + Style.spacing.xs)
+      ? bodyItem.y + bodyItem.height + shelf.past
       : bodyItem.y + dockWindow.topInset + shelf.inset
-    opacity: bodyItem.opacity
-
-    Behavior on color { ColorAnimation { duration: Style.duration(100) } }
 
     MouseArea {
       id: floatingPeekMouse
