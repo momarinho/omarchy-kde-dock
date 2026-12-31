@@ -5,13 +5,14 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 > **Nota sobre o nome / PRs upstream:** o nome do repositório pode mudar, mas a pasta local de instalação deve continuar sendo `~/.config/omarchy/plugins/mateus.dock` (igual ao `id` no `manifest.json`). Quando as mudanças são levadas para PR no `omacom/omarchy`, elas seguem os nomes oficiais do próprio Omarchy (`omarchy.dock`).
 
 > [!NOTE]
-> **Atualização visual (dez/2026) — estilo mais arredondado / Material 3:**
+> **Atualização visual (dez/2026) — estilo mais arredondado / Material 3 + Show Desktop integrado:**
 > A `DockShelf` e o `AppGrid` foram refinados para alinhar com visuais estilo Caelestia/Material 3:
 > - **Shelf da dock (`DockShelf.qml`):** cantos mais arredondados (`0.36 × slotSize`), fundo tonal usando `Commons.Color.bar.background` (`0.88` de opacidade) e borda sutil de `1px`.
+> - **Botão "Mostrar área de trabalho" integrado (`DockShelf.qml`):** no modo **sem estender** (`!extend`), a pílula solta foi substituída por uma extremidade embutida diretamente na cápsula da dock, seguindo a curvatura e a borda contínua, com divisor sutil e grip centralizado.
 > - **Grade de apps (`AppGrid.qml`):** card principal com `radius: 22px`, campo de busca em formato de pílula, seleção de ícone mais arredondada (`14px`) e borda sutil.
 > - **Correção no Overview (`plugins/mateus.overview/OverviewWindowCard.qml`):** adicionado null-guard em `strings.t(...)` para eliminar warnings `TypeError: Cannot call method 't' of null` no `journalctl`.
 >
-> **Nenhuma opção do `shell.json`, atalho, comando IPC ou comportamento foi alterado** — e todas as cores continuam seguindo o tema ativo do Omarchy automaticamente. Se preferir o visual anterior mais translúcido, basta reverter `DockShelf.qml` e `AppGrid.qml` com `git checkout <commit-anterior> -- DockShelf.qml AppGrid.qml`.
+> **Nenhuma opção do `shell.json`, atalho ou comando IPC foi alterado** — o botão continua podendo ser desligado no menu da dock (`showDesktopButton`) e todas as cores seguem o tema ativo do Omarchy automaticamente. Se preferir o visual anterior (mais translúcido / pílula separada), basta reverter com `git checkout a831588 -- DockShelf.qml AppGrid.qml`.
 
 ## O que vem incluído
 
@@ -24,7 +25,7 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 - **Scroll no ícone** para alternar entre janelas abertas do app.
 - **Lista de janelas por título** no menu de botão direito (largura automática via `contentWidth`).
 - **Menu de ações da janela estilo KDE** (clique direito no ícone da dock ou no card de preview): **Manter acima das outras** (`pin`), **Maximizar** (`kde-maximize`), **Tela cheia**, **Minimizar**, **Flutuante**, **Centralizar janela**, **Quick Tile ›**, **Opacidade ›**, **Mover para área de trabalho ›** (consciente dos blocos de 10 workspaces por monitor do Omarchy) e **Mover para monitor ›**.
-- **Botão Mostrar área de trabalho (Peek at Desktop)** na extremidade da dock (tira sutil na dock estendida ou pílula compacta na flutuante, alternável no menu da dock).
+- **Botão Mostrar área de trabalho (Peek at Desktop)** na extremidade da dock (tira sutil na dock estendida ou ponta integrada na própria cápsula no modo flutuante, alternável no menu da dock).
 - **Duplo clique** na faixa vazia da barra estendida para alternar o fundo (`auto` → `glassy` → `none`).
 - **Preview de janelas estilo KDE** (`WindowPreview.qml` via `ScreencopyView` com `live: false`, botão `▲` para fixar acima, botão `×` / clique do meio para fechar, clique direito para menu de ações, fallback para minimizadas e toggle no menu).
 - **Menu Layout sempre atualizado** por monitor e traduções (`en`, `pt-BR`, `pt`) seguindo `Commons.I18n.language`.
