@@ -4,6 +4,15 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 
 > **Nota sobre o nome / PRs upstream:** o nome do repositório pode mudar, mas a pasta local de instalação deve continuar sendo `~/.config/omarchy/plugins/mateus.dock` (igual ao `id` no `manifest.json`). Quando as mudanças são levadas para PR no `omacom/omarchy`, elas seguem os nomes oficiais do próprio Omarchy (`omarchy.dock`).
 
+> [!NOTE]
+> **Atualização visual (dez/2026) — estilo mais arredondado / Material 3:**
+> A `DockShelf` e o `AppGrid` foram refinados para alinhar com visuais estilo Caelestia/Material 3:
+> - **Shelf da dock (`DockShelf.qml`):** cantos mais arredondados (`0.36 × slotSize`), fundo tonal usando `Commons.Color.bar.background` (`0.88` de opacidade) e borda sutil de `1px`.
+> - **Grade de apps (`AppGrid.qml`):** card principal com `radius: 22px`, campo de busca em formato de pílula, seleção de ícone mais arredondada (`14px`) e borda sutil.
+> - **Correção no Overview (`plugins/mateus.overview/OverviewWindowCard.qml`):** adicionado null-guard em `strings.t(...)` para eliminar warnings `TypeError: Cannot call method 't' of null` no `journalctl`.
+>
+> **Nenhuma opção do `shell.json`, atalho, comando IPC ou comportamento foi alterado** — e todas as cores continuam seguindo o tema ativo do Omarchy automaticamente. Se preferir o visual anterior mais translúcido, basta reverter `DockShelf.qml` e `AppGrid.qml` com `git checkout <commit-anterior> -- DockShelf.qml AppGrid.qml`.
+
 ## O que vem incluído
 
 ### Dock (`mateus.dock`)

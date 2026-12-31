@@ -54,8 +54,10 @@ Item {
 
     visible: on && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
     opacity: bodyItem.opacity
-    color: Util.alpha(Commons.Color.background, 0.35)
-    radius: dockWindow.extend ? 0 : Math.round(dockWindow.slotSize * 0.2)
+    color: Util.alpha(Commons.Color.bar.background, 0.88)
+    border.width: dockWindow.extend ? 0 : 1
+    border.color: Util.alpha(Commons.Color.bar.text, 0.11)
+    radius: dockWindow.extend ? 0 : Math.round(dockWindow.slotSize * 0.36)
     x: dockWindow.extend
       ? (dockWindow.position === "left" ? -bodyItem.tuck : dockWindow.position === "right" ? dockWindow.width - dockWindow.slotSize - dockWindow.gap + bodyItem.tuck : 0)
       : (dockWindow.vertical ? bodyItem.x + dockWindow.leftInset : bodyItem.x - past)

@@ -217,9 +217,9 @@ Item {
       width: root.cardWidth
       height: root.cardHeight
       anchors.centerIn: parent
-      radius: Style.cornerRadius
-      color: Commons.Color.menu.background
-      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
+      radius: Math.max(Style.cornerRadius, Style.space(22))
+      color: Commons.Color.bar.background
+      borderSpec: Border.flat(Util.alpha(Commons.Color.bar.text, 0.12), 1)
       padding: root.contentMargin
       opacity: root.dragging ? 0 : 1
 
@@ -304,8 +304,8 @@ Item {
           x: root.cellGutter
           width: parent.width - root.cellGutter * 2
           height: root.headerHeight
-          radius: Style.cornerRadius
-          color: Util.alpha(Commons.Color.menu.text, 0.06)
+          radius: height / 2
+          color: Util.alpha(Commons.Color.menu.text, 0.08)
 
           Text {
             anchors.left: parent.left
@@ -381,7 +381,7 @@ Item {
                 anchors.centerIn: label
                 width: Math.min(cell.width - root.cellGutter * 2, label.contentWidth + Style.spacing.md * 2)
                 height: label.contentHeight + Style.spacing.xs * 2
-                radius: Style.cornerRadius
+                radius: Math.max(Style.cornerRadius, Style.space(14))
                 color: cell.selected ? Commons.Color.menu.selectedBackground : "transparent"
               }
 

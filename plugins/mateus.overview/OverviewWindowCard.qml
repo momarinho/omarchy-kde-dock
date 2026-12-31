@@ -97,8 +97,8 @@ Rectangle {
           textFormat: Text.PlainText
           visible: card.modelData.minimized || card.modelData.special
           text: card.modelData.minimized
-            ? strings.t("minimized")
-            : strings.t("dropdown").arg(String(card.modelData.specialName))
+            ? (strings ? strings.t("minimized") : "Minimized")
+            : (strings ? strings.t("dropdown").arg(String(card.modelData.specialName)) : String(card.modelData.specialName))
           color: Util.alpha(Commons.Color.menu.text, 0.72)
           font.family: Style.font.family
           font.pixelSize: Math.max(10, Style.font.caption)
@@ -122,10 +122,10 @@ Rectangle {
           anchors.centerIn: parent
           textFormat: Text.PlainText
           text: card.modelData.minimized
-            ? strings.t("minimized")
+            ? (strings ? strings.t("minimized") : "Minimized")
             : (card.modelData.special
-              ? strings.t("dropdown").arg(String(card.modelData.specialName))
-              : strings.t("workspace").arg(String(card.modelData.workspaceId)))
+              ? (strings ? strings.t("dropdown").arg(String(card.modelData.specialName)) : String(card.modelData.specialName))
+              : (strings ? strings.t("workspace").arg(String(card.modelData.workspaceId)) : String(card.modelData.workspaceId)))
           color: Commons.Color.menu.text
           font.family: Style.font.family
           font.pixelSize: Math.max(9, Style.font.caption - 1)
