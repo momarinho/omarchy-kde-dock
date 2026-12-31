@@ -111,19 +111,6 @@ Item {
 
         Behavior on color { ColorAnimation { duration: Style.duration(110) } }
       }
-
-      // Minimal centered grip mark inside the end-cap.
-      Rectangle {
-        anchors.centerIn: parent
-        width: dockWindow.vertical ? Style.space(14) : 2
-        height: dockWindow.vertical ? 2 : Style.space(14)
-        radius: 1
-        color: floatingPeekMouse.containsMouse
-          ? Commons.Color.accent
-          : Util.alpha(Commons.Color.bar.text, 0.42)
-
-        Behavior on color { ColorAnimation { duration: Style.duration(110) } }
-      }
     }
   }
 
