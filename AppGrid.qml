@@ -12,6 +12,22 @@ Item {
   property var dock: null
 
   property bool opened: false
+  property bool panelShown: false
+  readonly property bool caelestiaStyle: !!(root.dock && root.dock.caelestiaStyle)
+  readonly property string barPosition: root.dock ? root.dock.barPosition : "top"
+  readonly property int leftReserve: caelestiaStyle && barPosition === "left" ? Style.bar.sizeVertical : 0
+  readonly property int rightReserve: caelestiaStyle && barPosition === "right" ? Style.bar.sizeVertical : 0
+  readonly property var m3SpringOpen: [0.34, 1.48, 0.22, 1.0, 1, 1]
+  readonly property var m3DefaultEffects: [0.34, 0.8, 0.34, 1, 1, 1]
+  property real drawerMorph: (root.caelestiaStyle && root.opened && panel.contentRevealed) ? 1 : 0
+  Behavior on drawerMorph {
+    enabled: root.caelestiaStyle
+    NumberAnimation {
+      duration: Style.duration(root.opened ? 360 : 175)
+      easing.type: Easing.Bezier
+      easing.bezierCurve: root.opened ? root.m3SpringOpen : root.m3DefaultEffects
+    }
+  }
   // While an app is dragged out toward the dock, the grid steps aside so the
   // dock shows through, and the app's icon follows the pointer. The grid keeps
   // the pointer for as long as the button is held, and tells the dock where it
@@ -46,12 +62,24 @@ Item {
 
   // The card fits whole columns, and the grid sits centered in it so any
   // leftover width splits evenly on both sides.
-  readonly property int cardWidth: Math.min(panel.width - screenMargin * 2, maxColumns * cellWidth + inset * 2)
+  readonly property int cardWidth: root.caelestiaStyle
+    ? Math.min(panel.width - root.leftReserve - root.rightReserve - Style.space(88), maxColumns * cellWidth + inset * 2)
+    : Math.min(panel.width - screenMargin * 2, maxColumns * cellWidth + inset * 2)
   readonly property int columns: Math.max(1, Math.floor((cardWidth - inset * 2) / cellWidth))
   readonly property int gridWidth: columns * cellWidth
-  readonly property int cardHeight: Math.min(panel.height - screenMargin * 2, inset * 2 + headerHeight + headerSpacing + visibleRows * cellHeight)
+  readonly property int cardHeight: root.caelestiaStyle
+    ? Math.min(Math.round(panel.height * 0.56), inset * 2 + headerHeight + headerSpacing + 3 * cellHeight)
+    : Math.min(panel.height - screenMargin * 2, inset * 2 + headerHeight + headerSpacing + visibleRows * cellHeight)
+
+  Timer {
+    id: closeHideTimer
+    interval: Style.duration(185)
+    repeat: false
+    onTriggered: root.panelShown = false
+  }
 
   function open() {
+    closeHideTimer.stop()
     root.selectedIndex = 0
     if (root.appLibrary) {
       root.appLibrary.refreshIcons()
@@ -65,17 +93,25 @@ Item {
     } else {
       grid.positionViewAtBeginning()
     }
+    root.panelShown = true
     root.opened = true
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
 
   function close() {
-    if (root.dragging && root.dock) root.dock.endExternalDrag()
+    var wasDragging = root.dragging
+    if (wasDragging && root.dock) root.dock.endExternalDrag()
     root.opened = false
     root.uninstallEntry = null
     root.dragging = false
     root.dragEntry = null
     root.menuEntry = null
+    if (!root.caelestiaStyle || wasDragging || Style.reduceMotion) {
+      closeHideTimer.stop()
+      root.panelShown = false
+    } else {
+      closeHideTimer.restart()
+    }
   }
 
   function dragTo(entry, point) {
@@ -190,15 +226,17 @@ Item {
 
   OverlayWindow {
     id: panel
-    shown: root.opened
+    shown: root.caelestiaStyle ? root.panelShown : root.opened
+    shownKeyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     WlrLayershell.namespace: "omarchy-dock-apps"
     Rectangle {
       anchors.fill: parent
       color: Commons.Color.menu.scrim
-      opacity: root.dragging ? 0 : 1
+      opacity: root.dragging ? 0 : (root.caelestiaStyle ? caelestiaDrawerClip.clampedMorph : 1)
 
       Behavior on opacity {
         id: scrimFade
+        enabled: !root.caelestiaStyle
         NumberAnimation { duration: Style.duration(scrimFade.targetValue > 0 ? 150 : 100); easing.type: Easing.OutCubic }
       }
     }
@@ -212,19 +250,70 @@ Item {
       }
     }
 
+    // Opt-in Caelestia bottom-edge fused GPU SDF drawer surface.
+    Item {
+      id: caelestiaDrawerClip
+      readonly property int sideEar: Style.space(28)
+      readonly property int bounceRoom: Style.space(44)
+      readonly property real clampedMorph: Math.min(1, Math.max(0, root.drawerMorph))
+      readonly property real slideY: Math.round(bounceRoom + root.cardHeight * (1 - root.drawerMorph))
+      readonly property real midPulse: Math.sin(clampedMorph * Math.PI)
+      readonly property real bouncePull: Math.max(0, root.drawerMorph - 1.0)
+      readonly property real jellyX: Math.max(0.90, 1.0 - 0.022 * midPulse - 0.35 * bouncePull)
+      readonly property real jellyY: Math.min(1.13, 1.0 + 0.050 * midPulse + 0.95 * bouncePull)
+
+      width: root.cardWidth + sideEar * 2
+      height: root.cardHeight + bounceRoom
+      x: Math.round(root.leftReserve + (panel.width - root.leftReserve - root.rightReserve - width) / 2)
+      y: panel.height - height
+      clip: true
+      visible: root.caelestiaStyle && !root.dragging && root.drawerMorph > 0.005
+
+      ShaderEffect {
+        id: caelestiaGridShader
+        anchors.fill: parent
+        blending: true
+        opacity: Math.min(1, Math.max(0, caelestiaDrawerClip.clampedMorph * 1.45))
+
+        property real smoothK: Style.space(26)
+        property real cornerR: Style.space(24)
+        property real edgeSide: 3.0
+        property vector2d itemSize: Qt.vector2d(width, height)
+        property vector2d deform: Qt.vector2d(caelestiaDrawerClip.jellyX, caelestiaDrawerClip.jellyY)
+        property vector4d panelRect: Qt.vector4d(
+          caelestiaDrawerClip.sideEar,
+          caelestiaDrawerClip.slideY,
+          root.cardWidth,
+          root.cardHeight + 6
+        )
+        property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0)
+        property color rimColor: Qt.rgba(0, 0, 0, 0)
+
+        vertexShader: Qt.resolvedUrl("shaders/caelestia_blob.vert.qsb")
+        fragmentShader: Qt.resolvedUrl("shaders/caelestia_blob.frag.qsb")
+      }
+    }
+
     BorderSurface {
       id: card
       width: root.cardWidth
       height: root.cardHeight
-      anchors.centerIn: parent
+      x: root.caelestiaStyle
+        ? (caelestiaDrawerClip.x + caelestiaDrawerClip.sideEar)
+        : Math.round((panel.width - width) / 2)
+      y: root.caelestiaStyle
+        ? (caelestiaDrawerClip.y + caelestiaDrawerClip.slideY)
+        : Math.round((panel.height - height) / 2)
       radius: Math.max(Style.cornerRadius, Style.space(22))
-      color: Commons.Color.bar.background
-      borderSpec: Border.flat(Util.alpha(Commons.Color.bar.text, 0.12), 1)
+      color: root.caelestiaStyle ? "transparent" : Commons.Color.bar.background
+      borderSpec: root.caelestiaStyle ? Border.none : Border.flat(Util.alpha(Commons.Color.bar.text, 0.12), 1)
       padding: root.contentMargin
-      opacity: root.dragging ? 0 : 1
+      clip: root.caelestiaStyle
+      opacity: root.dragging ? 0 : (root.caelestiaStyle ? Math.min(1, Math.max(0, caelestiaDrawerClip.clampedMorph * 1.4)) : 1)
 
       Behavior on opacity {
         id: cardFade
+        enabled: !root.caelestiaStyle
         NumberAnimation { duration: Style.duration(cardFade.targetValue > 0 ? 150 : 100); easing.type: Easing.OutCubic }
       }
 
@@ -308,9 +397,23 @@ Item {
           color: Util.alpha(Commons.Color.menu.text, 0.08)
 
           Text {
+            id: searchGlyph
+            visible: root.caelestiaStyle
             anchors.left: parent.left
-            anchors.right: parent.right
             anchors.leftMargin: Style.spacing.controlPaddingX
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: "󰍉"
+            color: root.filterText ? Commons.Color.accent : Commons.Color.menu.text
+            opacity: root.filterText ? 0.95 : 0.58
+            font.family: Style.font.family
+            font.pixelSize: Style.font.heading
+          }
+
+          Text {
+            anchors.left: root.caelestiaStyle ? searchGlyph.right : parent.left
+            anchors.right: matchCountBadge.visible ? matchCountBadge.left : parent.right
+            anchors.leftMargin: root.caelestiaStyle ? Style.spacing.sm : Style.spacing.controlPaddingX
             anchors.rightMargin: Style.spacing.controlPaddingX
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
@@ -320,6 +423,29 @@ Item {
             font.family: Style.font.menuFamily
             font.pixelSize: Style.font.heading
             elide: Text.ElideRight
+          }
+
+          Rectangle {
+            id: matchCountBadge
+            visible: root.caelestiaStyle && root.filterText.length > 0
+            anchors.right: parent.right
+            anchors.rightMargin: Style.spacing.sm
+            anchors.verticalCenter: parent.verticalCenter
+            width: matchCountLabel.implicitWidth + Style.spacing.md * 2
+            height: parent.height - Style.spacing.xs * 2
+            radius: height / 2
+            color: Util.alpha(Commons.Color.accent, 0.18)
+
+            Text {
+              id: matchCountLabel
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: Commons.I18n.formatNumber(root.apps.length)
+              color: Commons.Color.accent
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
           }
         }
 

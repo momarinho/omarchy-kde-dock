@@ -76,16 +76,6 @@ Item {
       ? (dockWindow.vertical ? dockWindow.height : dockWindow.slotSize + dockWindow.gap)
       : (dockWindow.vertical ? bodyItem.height + past * 2 + peekSize : dockWindow.slotSize - inset * 2)
 
-    // Subtle Caelestia inner hairline along the window-facing edge of an extended dock.
-    Rectangle {
-      visible: dockWindow.caelestiaStyle && dockWindow.extend
-      x: dockWindow.position === "right" ? 0 : (dockWindow.position === "left" ? parent.width - 1 : 0)
-      y: dockWindow.position === "bottom" ? 0 : (dockWindow.position === "top" ? parent.height - 1 : 0)
-      width: dockWindow.vertical ? 1 : parent.width
-      height: dockWindow.vertical ? parent.height : 1
-      color: Util.alpha(Commons.Color.bar.text, 0.10)
-    }
-
     // Matching Caelestia tonal capsule hugging the icon group inside an extended dock.
     Rectangle {
       visible: dockWindow.caelestiaStyle && dockWindow.extend
@@ -250,7 +240,7 @@ Item {
           ? Qt.vector4d(shelf.x - startPad - x, -edgeBleed, shelf.width + startPad, Math.max(0, shelf.y + shelf.height) + edgeBleed)
           : Qt.vector4d(shelf.x - startPad - x, shelf.y - y, shelf.width + startPad, (dockWindow.height - shelf.y) + edgeBleed)))
     property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0)
-    property color rimColor: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12)
+    property color rimColor: Qt.rgba(0, 0, 0, 0)
 
     vertexShader: Qt.resolvedUrl("shaders/caelestia_blob.vert.qsb")
     fragmentShader: Qt.resolvedUrl("shaders/caelestia_blob.frag.qsb")

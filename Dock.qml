@@ -82,6 +82,13 @@ Item {
   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
   readonly property bool extend: dockConfig.extend === true
   readonly property bool caelestiaStyle: dockConfig.caelestia === true
+  readonly property string barPosition: {
+    var raw = shell && shell.shellConfig && shell.shellConfig.bar && shell.shellConfig.bar.position
+      ? shell.shellConfig.bar.position
+      : (_userShellConfig && _userShellConfig.bar && _userShellConfig.bar.position ? _userShellConfig.bar.position : "top")
+    var p = String(raw || "top").toLowerCase()
+    return (p === "left" || p === "right" || p === "top" || p === "bottom") ? p : "top"
+  }
   readonly property bool windowPreviews: dockConfig.windowPreviews !== false
   readonly property bool showDesktopButton: dockConfig.showDesktopButton !== false
   readonly property string align: DockModel.normalizeAlign(dockConfig.align)
