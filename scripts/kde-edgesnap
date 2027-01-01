@@ -44,7 +44,7 @@ MON_JSON="$(hyprctl monitors -j | jq -c --argjson cx "$CX" --argjson cy "$CY" '
 ')"
 [[ -n "$MON_JSON" ]] || exit 0
 
-read -r MX MY MW MH R_TOP R_BOTTOM < <(jq -r '
+read -r MX MY MW MH R_LEFT R_TOP R_RIGHT R_BOTTOM < <(jq -r '
   (.scale // 1) as $s |
   (if ($s > 0) then $s else 1 end) as $scale |
   ((.width / $scale) | floor) as $lw |
@@ -52,7 +52,7 @@ read -r MX MY MW MH R_TOP R_BOTTOM < <(jq -r '
   (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
   (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
   (.reserved // [0, 0, 0, 0]) as $r |
-  "\(.x // 0) \(.y // 0) \($w) \($h) \($r[1] // 0) \($r[3] // 0)"
+  "\(.x // 0) \(.y // 0) \($w) \($h) \($r[0] // 0) \($r[1] // 0) \($r[2] // 0) \($r[3] // 0)"
 ' <<< "$MON_JSON")
 
 LX=$((CX - MX))
@@ -61,7 +61,7 @@ TOP_LIMIT=$((R_TOP + EDGE))
 BOTTOM_LIMIT=$((MH - R_BOTTOM - EDGE))
 
 ZONE=""
-if (( LX <= EDGE )); then
+if (( LX <= R_LEFT + EDGE )); then
   if (( LY <= R_TOP + CORNER )); then
     ZONE="snap-top_left"
   elif (( LY >= MH - R_BOTTOM - CORNER )); then
@@ -69,7 +69,7 @@ if (( LX <= EDGE )); then
   else
     ZONE="snap-left"
   fi
-elif (( LX >= MW - EDGE )); then
+elif (( LX >= MW - R_RIGHT - EDGE )); then
   if (( LY <= R_TOP + CORNER )); then
     ZONE="snap-top_right"
   elif (( LY >= MH - R_BOTTOM - CORNER )); then

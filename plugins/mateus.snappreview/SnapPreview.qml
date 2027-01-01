@@ -16,6 +16,9 @@ Item {
 
   property bool dragging: false
   property bool canSnap: false
+  property bool windowMoved: false
+  property real startWinX: 0
+  property real startWinY: 0
   property var monitors: []
   property string activeMonitorName: ""
   property string activeZone: ""
@@ -31,6 +34,7 @@ Item {
   function startDrag() {
     dragging = true
     canSnap = false
+    windowMoved = false
     activeZone = ""
     activeMonitorName = ""
     initProc.buf = ""
@@ -41,6 +45,7 @@ Item {
   function stopDrag() {
     dragging = false
     canSnap = false
+    windowMoved = false
     activeZone = ""
     activeMonitorName = ""
     pollTimer.stop()
@@ -59,6 +64,8 @@ Item {
       pollTimer.stop()
       return
     }
+    startWinX = Number(parsed.wx) || 0
+    startWinY = Number(parsed.wy) || 0
     monitors = parsed.monitors
     canSnap = true
     pollCursor()
@@ -71,9 +78,26 @@ Item {
     cursorProc.running = true
   }
 
-  function updateFromCursor(rawPos) {
+  function updateFromCursor(rawOut) {
     if (!dragging || !canSnap) return
-    var text = String(rawPos || "").trim()
+    var lines = String(rawOut || "").trim().split("\n")
+    var rawPos = lines[0] || ""
+    if (lines.length >= 2) {
+      var parts = lines[1].trim().split(",")
+      if (parts.length >= 2) {
+        var wx = parseInt(parts[0], 10)
+        var wy = parseInt(parts[1], 10)
+        if (!isNaN(wx) && !isNaN(wy) && (Math.abs(wx - startWinX) >= 4 || Math.abs(wy - startWinY) >= 4)) {
+          windowMoved = true
+        }
+      }
+    }
+    if (!windowMoved) {
+      activeZone = ""
+      activeMonitorName = ""
+      return
+    }
+    var text = rawPos.trim()
     var comma = text.indexOf(",")
     if (comma < 0) return
     var cx = parseInt(text.slice(0, comma).trim(), 10)
@@ -102,11 +126,11 @@ Item {
     var rRight = mon.rRight || 0
 
     var zone = ""
-    if (lx <= edgeThreshold) {
+    if (lx <= rLeft + edgeThreshold) {
       if (ly <= rTop + cornerThreshold) zone = "top_left"
       else if (ly >= mon.h - rBottom - cornerThreshold) zone = "bottom_left"
       else zone = "left"
-    } else if (lx >= mon.w - edgeThreshold) {
+    } else if (lx >= mon.w - rRight - edgeThreshold) {
       if (ly <= rTop + cornerThreshold) zone = "top_right"
       else if (ly >= mon.h - rBottom - cornerThreshold) zone = "bottom_right"
       else zone = "right"
@@ -178,14 +202,21 @@ Item {
     property string buf: ""
     command: [
       "bash", "-c",
-      "jq -cn --argjson w \"$(hyprctl activewindow -j 2>/dev/null || echo '{}')\" --argjson ms \"$(hyprctl monitors -j 2>/dev/null || echo '[]')\" '{" +
+      "FP=0; CFG=\"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\"; " +
+      "if [ -f \"$CFG\" ] && jq -e 'any(.plugins[]?; .id == \"mateus.caelestia\") and (any(.disabledPlugins[]?; . == \"mateus.caelestia\") | not)' \"$CFG\" >/dev/null 2>&1; then FP=4; fi; " +
+      "jq -cn --argjson fp \"$FP\" --argjson w \"$(hyprctl activewindow -j 2>/dev/null || echo '{}')\" --argjson ms \"$(hyprctl monitors -j 2>/dev/null || echo '[]')\" '{" +
         "canSnap: (($w.floating // false) == true and (($w.fullscreen // 0) < 2) and (($w.workspace.id // -1) >= 1))," +
+        "wx: ($w.at[0] // 0), wy: ($w.at[1] // 0)," +
         "monitors: [$ms[] | (.scale // 1) as $s | (if $s > 0 then $s else 1 end) as $sc | " +
         "((.width / $sc) | floor) as $lw | ((.height / $sc) | floor) as $lh | " +
         "(if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w | " +
         "(if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h | " +
         "(.reserved // [0,0,0,0]) as $r | " +
-        "{name: .name, x: (.x // 0), y: (.y // 0), w: $w, h: $h, rLeft: ($r[0] // 0), rTop: ($r[1] // 0), rRight: ($r[2] // 0), rBottom: ($r[3] // 0)}]" +
+        "(if ($r[0] // 0) > $fp then ($r[0] // 0) else $fp end) as $rl | " +
+        "(if ($r[1] // 0) > $fp then ($r[1] // 0) else $fp end) as $rt | " +
+        "(if ($r[2] // 0) > $fp then ($r[2] // 0) else $fp end) as $rr | " +
+        "(if ($r[3] // 0) > $fp then ($r[3] // 0) else $fp end) as $rb | " +
+        "{name: .name, x: (.x // 0), y: (.y // 0), w: $w, h: $h, rLeft: $rl, rTop: $rt, rRight: $rr, rBottom: $rb}]" +
       "}'"
     ]
     stdout: SplitParser {
@@ -202,7 +233,7 @@ Item {
   Process {
     id: cursorProc
     property string buf: ""
-    command: ["hyprctl", "cursorpos"]
+    command: ["bash", "-c", "hyprctl cursorpos; hyprctl activewindow -j 2>/dev/null | jq -r 'if .at then \"\\(.at[0]),\\(.at[1])\" else \"\" end'"]
     stdout: SplitParser {
       splitMarker: ""
       onRead: function(chunk) { cursorProc.buf += chunk }

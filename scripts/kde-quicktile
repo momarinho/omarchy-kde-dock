@@ -64,7 +64,14 @@ WH="$(jq -r '.size[1]' <<< "$WIN_JSON")"
 MON_JSON="$(hyprctl monitors -j | jq -c --argjson id "$MON_ID" 'first(.[] | select(.id == $id)) // empty')"
 [[ -n "$MON_JSON" ]] || exit 0
 
-read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r '
+# Respect mateus.caelestia's 4px screen frame when enabled (without pushing the bar inward via exclusiveZone).
+FRAME_PAD=0
+SHELL_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json"
+if [[ -f "$SHELL_CFG" ]] && jq -e 'any(.plugins[]?; .id == "mateus.caelestia") and (any(.disabledPlugins[]?; . == "mateus.caelestia") | not)' "$SHELL_CFG" >/dev/null 2>&1; then
+  FRAME_PAD=4
+fi
+
+read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r --argjson fp "$FRAME_PAD" '
   (.scale // 1) as $s |
   (if ($s > 0) then $s else 1 end) as $scale |
   ((.width / $scale) | floor) as $lw |
@@ -72,7 +79,11 @@ read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r '
   (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
   (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
   (.reserved // [0, 0, 0, 0]) as $r |
-  "\((.x // 0) + ($r[0] // 0)) \((.y // 0) + ($r[1] // 0)) \($w - ($r[0] // 0) - ($r[2] // 0)) \($h - ($r[1] // 0) - ($r[3] // 0))"
+  (if ($r[0] // 0) > $fp then ($r[0] // 0) else $fp end) as $rl |
+  (if ($r[1] // 0) > $fp then ($r[1] // 0) else $fp end) as $rt |
+  (if ($r[2] // 0) > $fp then ($r[2] // 0) else $fp end) as $rr |
+  (if ($r[3] // 0) > $fp then ($r[3] // 0) else $fp end) as $rb |
+  "\((.x // 0) + $rl) \((.y // 0) + $rt) \($w - $rl - $rr) \($h - $rt - $rb)"
 ' <<< "$MON_JSON")
 
 BORDER="$(hyprctl getoption general:border_size -j 2>/dev/null | jq -r '.int // 0')"
