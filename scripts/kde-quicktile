@@ -64,14 +64,30 @@ WH="$(jq -r '.size[1]' <<< "$WIN_JSON")"
 MON_JSON="$(hyprctl monitors -j | jq -c --argjson id "$MON_ID" 'first(.[] | select(.id == $id)) // empty')"
 [[ -n "$MON_JSON" ]] || exit 0
 
-# Respect mateus.caelestia's 4px screen frame when enabled (without pushing the bar inward via exclusiveZone).
+# Respect Hyprland's general:gaps_out / general:gaps_in (matching tiling layout)
+# and at least mateus.caelestia's 4px screen frame when enabled.
 FRAME_PAD=0
 SHELL_CFG="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json"
 if [[ -f "$SHELL_CFG" ]] && jq -e 'any(.plugins[]?; .id == "mateus.caelestia") and (any(.disabledPlugins[]?; . == "mateus.caelestia") | not)' "$SHELL_CFG" >/dev/null 2>&1; then
   FRAME_PAD=4
 fi
 
-read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r --argjson fp "$FRAME_PAD" '
+GAPS_OUT_CSS="$(hyprctl getoption general:gaps_out -j 2>/dev/null | jq -r '.css // "0 0 0 0"')"
+read -r G_TOP G_RIGHT G_BOTTOM G_LEFT <<< "$GAPS_OUT_CSS"
+G_TOP="${G_TOP:-0}"; G_RIGHT="${G_RIGHT:-0}"; G_BOTTOM="${G_BOTTOM:-0}"; G_LEFT="${G_LEFT:-0}"
+[[ "$G_TOP" =~ ^[0-9]+$ ]] || G_TOP=0
+[[ "$G_RIGHT" =~ ^[0-9]+$ ]] || G_RIGHT=0
+[[ "$G_BOTTOM" =~ ^[0-9]+$ ]] || G_BOTTOM=0
+[[ "$G_LEFT" =~ ^[0-9]+$ ]] || G_LEFT=0
+(( G_TOP < FRAME_PAD )) && G_TOP=$FRAME_PAD
+(( G_RIGHT < FRAME_PAD )) && G_RIGHT=$FRAME_PAD
+(( G_BOTTOM < FRAME_PAD )) && G_BOTTOM=$FRAME_PAD
+
+GAP_IN="$(hyprctl getoption general:gaps_in -j 2>/dev/null | jq -r '(.css // "0") | split(" ")[0]')"
+[[ "$GAP_IN" =~ ^[0-9]+$ ]] || GAP_IN=0
+
+read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r \
+  --argjson gl "$G_LEFT" --argjson gt "$G_TOP" --argjson gr "$G_RIGHT" --argjson gb "$G_BOTTOM" '
   (.scale // 1) as $s |
   (if ($s > 0) then $s else 1 end) as $scale |
   ((.width / $scale) | floor) as $lw |
@@ -79,10 +95,10 @@ read -r AREA_X AREA_Y AREA_W AREA_H < <(jq -r --argjson fp "$FRAME_PAD" '
   (if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w |
   (if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h |
   (.reserved // [0, 0, 0, 0]) as $r |
-  (if ($r[0] // 0) > $fp then ($r[0] // 0) else $fp end) as $rl |
-  (if ($r[1] // 0) > $fp then ($r[1] // 0) else $fp end) as $rt |
-  (if ($r[2] // 0) > $fp then ($r[2] // 0) else $fp end) as $rr |
-  (if ($r[3] // 0) > $fp then ($r[3] // 0) else $fp end) as $rb |
+  (($r[0] // 0) + $gl) as $rl |
+  (($r[1] // 0) + $gt) as $rt |
+  (($r[2] // 0) + $gr) as $rr |
+  (($r[3] // 0) + $gb) as $rb |
   "\((.x // 0) + $rl) \((.y // 0) + $rt) \($w - $rl - $rr) \($h - $rt - $rb)"
 ' <<< "$MON_JSON")
 
@@ -130,12 +146,12 @@ matches() {
 }
 
 read -r MAX_X MAX_Y MAX_W MAX_H < <(box_geom "$AREA_X" "$AREA_Y" "$AREA_W" "$AREA_H")
-read -r L_X L_Y L_W L_H < <(box_geom "$AREA_X" "$AREA_Y" "$LW" "$AREA_H")
-read -r R_X R_Y R_W R_H < <(box_geom "$((AREA_X + LW))" "$AREA_Y" "$RW" "$AREA_H")
-read -r TL_X TL_Y TL_W TL_H < <(box_geom "$AREA_X" "$AREA_Y" "$LW" "$TH_HALF")
-read -r BL_X BL_Y BL_W BL_H < <(box_geom "$AREA_X" "$((AREA_Y + TH_HALF))" "$LW" "$BH_HALF")
-read -r TR_X TR_Y TR_W TR_H < <(box_geom "$((AREA_X + LW))" "$AREA_Y" "$RW" "$TH_HALF")
-read -r BR_X BR_Y BR_W BR_H < <(box_geom "$((AREA_X + LW))" "$((AREA_Y + TH_HALF))" "$RW" "$BH_HALF")
+read -r L_X L_Y L_W L_H < <(box_geom "$AREA_X" "$AREA_Y" "$((LW - GAP_IN))" "$AREA_H")
+read -r R_X R_Y R_W R_H < <(box_geom "$((AREA_X + LW + GAP_IN))" "$AREA_Y" "$((RW - GAP_IN))" "$AREA_H")
+read -r TL_X TL_Y TL_W TL_H < <(box_geom "$AREA_X" "$AREA_Y" "$((LW - GAP_IN))" "$((TH_HALF - GAP_IN))")
+read -r BL_X BL_Y BL_W BL_H < <(box_geom "$AREA_X" "$((AREA_Y + TH_HALF + GAP_IN))" "$((LW - GAP_IN))" "$((BH_HALF - GAP_IN))")
+read -r TR_X TR_Y TR_W TR_H < <(box_geom "$((AREA_X + LW + GAP_IN))" "$AREA_Y" "$((RW - GAP_IN))" "$((TH_HALF - GAP_IN))")
+read -r BR_X BR_Y BR_W BR_H < <(box_geom "$((AREA_X + LW + GAP_IN))" "$((AREA_Y + TH_HALF + GAP_IN))" "$((RW - GAP_IN))" "$((BH_HALF - GAP_IN))")
 
 CUR="normal"
 ORIG_X="$WX"

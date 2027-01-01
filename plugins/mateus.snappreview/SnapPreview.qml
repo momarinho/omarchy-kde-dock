@@ -204,7 +204,11 @@ Item {
       "bash", "-c",
       "FP=0; CFG=\"${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/shell.json\"; " +
       "if [ -f \"$CFG\" ] && jq -e 'any(.plugins[]?; .id == \"mateus.caelestia\") and (any(.disabledPlugins[]?; . == \"mateus.caelestia\") | not)' \"$CFG\" >/dev/null 2>&1; then FP=4; fi; " +
-      "jq -cn --argjson fp \"$FP\" --argjson w \"$(hyprctl activewindow -j 2>/dev/null || echo '{}')\" --argjson ms \"$(hyprctl monitors -j 2>/dev/null || echo '[]')\" '{" +
+      "GO=\"$(hyprctl getoption general:gaps_out -j 2>/dev/null | jq -r '.css // \"0 0 0 0\"')\"; " +
+      "read -r GT GR GB GL <<< \"$GO\"; GT=${GT:-0}; GR=${GR:-0}; GB=${GB:-0}; GL=${GL:-0}; " +
+      "case $GT in *[!0-9]*) GT=0;; esac; case $GR in *[!0-9]*) GR=0;; esac; case $GB in *[!0-9]*) GB=0;; esac; case $GL in *[!0-9]*) GL=0;; esac; " +
+      "[ \"$GT\" -lt \"$FP\" ] && GT=$FP; [ \"$GR\" -lt \"$FP\" ] && GR=$FP; [ \"$GB\" -lt \"$FP\" ] && GB=$FP; " +
+      "jq -cn --argjson gl \"$GL\" --argjson gt \"$GT\" --argjson gr \"$GR\" --argjson gb \"$GB\" --argjson w \"$(hyprctl activewindow -j 2>/dev/null || echo '{}')\" --argjson ms \"$(hyprctl monitors -j 2>/dev/null || echo '[]')\" '{" +
         "canSnap: (($w.floating // false) == true and (($w.fullscreen // 0) < 2) and (($w.workspace.id // -1) >= 1))," +
         "wx: ($w.at[0] // 0), wy: ($w.at[1] // 0)," +
         "monitors: [$ms[] | (.scale // 1) as $s | (if $s > 0 then $s else 1 end) as $sc | " +
@@ -212,11 +216,7 @@ Item {
         "(if ((.transform // 0) % 2 == 1) then $lh else $lw end) as $w | " +
         "(if ((.transform // 0) % 2 == 1) then $lw else $lh end) as $h | " +
         "(.reserved // [0,0,0,0]) as $r | " +
-        "(if ($r[0] // 0) > $fp then ($r[0] // 0) else $fp end) as $rl | " +
-        "(if ($r[1] // 0) > $fp then ($r[1] // 0) else $fp end) as $rt | " +
-        "(if ($r[2] // 0) > $fp then ($r[2] // 0) else $fp end) as $rr | " +
-        "(if ($r[3] // 0) > $fp then ($r[3] // 0) else $fp end) as $rb | " +
-        "{name: .name, x: (.x // 0), y: (.y // 0), w: $w, h: $h, rLeft: $rl, rTop: $rt, rRight: $rr, rBottom: $rb}]" +
+        "{name: .name, x: (.x // 0), y: (.y // 0), w: $w, h: $h, rLeft: (($r[0] // 0) + $gl), rTop: (($r[1] // 0) + $gt), rRight: (($r[2] // 0) + $gr), rBottom: (($r[3] // 0) + $gb)}]" +
       "}'"
     ]
     stdout: SplitParser {
