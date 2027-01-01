@@ -81,6 +81,7 @@ Item {
   readonly property bool vertical: DockModel.isVertical(position)
   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
   readonly property bool extend: dockConfig.extend === true
+  readonly property bool caelestiaStyle: dockConfig.caelestia === true
   readonly property bool windowPreviews: dockConfig.windowPreviews !== false
   readonly property bool showDesktopButton: dockConfig.showDesktopButton !== false
   readonly property string align: DockModel.normalizeAlign(dockConfig.align)

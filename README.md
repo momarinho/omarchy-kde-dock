@@ -14,6 +14,18 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 >
 > **Nenhuma opção do `shell.json`, atalho ou comando IPC foi alterado** — o botão continua podendo ser desligado no menu da dock (`showDesktopButton`) e todas as cores seguem o tema ativo do Omarchy automaticamente. Se preferir o visual anterior (mais translúcido / pílula separada), basta reverter com `git checkout a831588 -- DockShelf.qml AppGrid.qml`.
 
+> [!TIP]
+> **Modo Caelestia opcional (`"caelestia": true` em `.dock` no `shell.json`):**
+> Por padrão vem **desligado** (`false`), mantendo a pílula KDE acima intacta para todos os usuários. Ao ativar:
+> ```json
+> "dock": {
+>   "caelestia": true
+> }
+> ```
+> - **Sem estender (`extend: false`):** a dock derrete na borda/moldura de 4px usando o shader GPU SDF pré-compilado (`shaders/caelestia_blob.{vert,frag}.qsb`, não precisa instalar `qt6-shadertools`), com arcos circulares `smin`, deformação *jelly* e física elástica M3 no `tuckMotion`. O hover do botão **Mostrar área de trabalho** reutiliza o mesmo shader recortado no divisor para seguir exatamente a curva arredondada + o arco côncavo.
+> - **Estendida às bordas (`extend: true`):** faixa sólida na cor da barra, *hairline* interno de `1px`, cápsula tonal abraçando os ícones e divisor suave do Show Desktop.
+> - **Indicador de app aberto:** recuado levemente para ficar centralizado dentro da dock/cápsula.
+
 ## O que vem incluído
 
 ### Dock (`mateus.dock`)

@@ -55,10 +55,12 @@ Item {
       function onGlassyChanged() { Qt.callLater(shelf.place) }
     }
 
-    visible: on && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
+    visible: (on || (dockWindow.caelestiaStyle && dockWindow.dock && dockWindow.dock.background !== "none")) && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
     opacity: bodyItem.opacity
-    color: Util.alpha(Commons.Color.bar.background, 0.88)
-    border.width: dockWindow.extend ? 0 : 1
+    color: (dockWindow.caelestiaStyle && !dockWindow.extend)
+      ? "transparent"
+      : (dockWindow.caelestiaStyle ? Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0) : Util.alpha(Commons.Color.bar.background, 0.88))
+    border.width: (dockWindow.extend || dockWindow.caelestiaStyle) ? 0 : 1
     border.color: Util.alpha(Commons.Color.bar.text, 0.11)
     radius: dockWindow.extend ? 0 : Math.round(dockWindow.slotSize * 0.36)
     x: dockWindow.extend
@@ -74,6 +76,41 @@ Item {
       ? (dockWindow.vertical ? dockWindow.height : dockWindow.slotSize + dockWindow.gap)
       : (dockWindow.vertical ? bodyItem.height + past * 2 + peekSize : dockWindow.slotSize - inset * 2)
 
+    // Subtle Caelestia inner hairline along the window-facing edge of an extended dock.
+    Rectangle {
+      visible: dockWindow.caelestiaStyle && dockWindow.extend
+      x: dockWindow.position === "right" ? 0 : (dockWindow.position === "left" ? parent.width - 1 : 0)
+      y: dockWindow.position === "bottom" ? 0 : (dockWindow.position === "top" ? parent.height - 1 : 0)
+      width: dockWindow.vertical ? 1 : parent.width
+      height: dockWindow.vertical ? parent.height : 1
+      color: Util.alpha(Commons.Color.bar.text, 0.10)
+    }
+
+    // Matching Caelestia tonal capsule hugging the icon group inside an extended dock.
+    Rectangle {
+      visible: dockWindow.caelestiaStyle && dockWindow.extend
+      readonly property int pillPadX: Style.space(8)
+      readonly property int pillInset: Math.max(Style.space(4), dockWindow.iconInset - Style.spacing.sm + 1)
+      x: dockWindow.vertical
+        ? pillInset
+        : (bodyItem.x - pillPadX)
+      y: dockWindow.vertical
+        ? (bodyItem.y - pillPadX)
+        : (dockWindow.position === "bottom"
+          ? (dockWindow.topInset + pillInset)
+          : (dockWindow.topInset + pillInset))
+      width: dockWindow.vertical
+        ? (parent.width - pillInset * 2)
+        : (bodyItem.width + pillPadX * 2)
+      height: dockWindow.vertical
+        ? (bodyItem.height + pillPadX * 2)
+        : (parent.height - pillInset * 2)
+      radius: Math.min(width, height) / 2
+      color: Util.alpha(Commons.Color.bar.text, 0.055)
+      border.width: 1
+      border.color: Util.alpha(Commons.Color.bar.text, 0.09)
+    }
+
     // Seamless integrated "Peek at Desktop" end-cap following the exact pill curvature.
     Item {
       id: integratedPeekCap
@@ -84,8 +121,9 @@ Item {
       height: dockWindow.vertical ? shelf.peekSize : shelf.height - 2
       clip: true
 
-      // Rounded fill matching shelf's inner corner radius (flat on the divider side).
+      // Rounded fill matching shelf's inner corner radius (non-Caelestia mode).
       Rectangle {
+        visible: !dockWindow.caelestiaStyle
         readonly property real innerR: Math.max(0, shelf.radius - 1)
         x: dockWindow.vertical ? 0 : -innerR
         y: dockWindow.vertical ? -innerR : 0
@@ -113,6 +151,109 @@ Item {
         Behavior on color { ColorAnimation { duration: Style.duration(110) } }
       }
     }
+  }
+
+  // Exact SDF-masked hover highlight for the Show Desktop end-cap in Caelestia
+  // style: reuses the exact same shader geometry clipped right at the divider
+  // so it follows BOTH the rounded outer corner and the concave smin fillet.
+  Item {
+    id: caelestiaPeekHighlightClip
+    z: -0.5
+    clip: true
+    visible: caelestiaDockShader.visible && shelf.hasIntegratedPeek && opacity > 0.01
+    opacity: floatingPeekMouse.containsMouse ? 1 : 0
+    Behavior on opacity { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutCubic } }
+
+    x: dockWindow.vertical ? caelestiaDockShader.x : (shelf.x + shelf.width - shelf.peekSize - 1)
+    y: dockWindow.vertical ? (shelf.y + shelf.height - shelf.peekSize - 1) : caelestiaDockShader.y
+    width: dockWindow.vertical
+      ? caelestiaDockShader.width
+      : Math.max(0, (caelestiaDockShader.x + caelestiaDockShader.width) - x)
+    height: dockWindow.vertical
+      ? Math.max(0, (caelestiaDockShader.y + caelestiaDockShader.height) - y)
+      : caelestiaDockShader.height
+
+    ShaderEffect {
+      blending: true
+      x: caelestiaDockShader.x - parent.x
+      y: caelestiaDockShader.y - parent.y
+      width: caelestiaDockShader.width
+      height: caelestiaDockShader.height
+
+      property real smoothK: caelestiaDockShader.smoothK
+      property real cornerR: caelestiaDockShader.cornerR
+      property real edgeSide: caelestiaDockShader.edgeSide
+      property vector2d itemSize: caelestiaDockShader.itemSize
+      property vector2d deform: caelestiaDockShader.deform
+      property vector4d panelRect: caelestiaDockShader.panelRect
+      property color fillColor: Util.alpha(Commons.Color.accent, 0.34)
+      property color rimColor: Qt.rgba(Commons.Color.accent.r, Commons.Color.accent.g, Commons.Color.accent.b, 0.55)
+
+      vertexShader: caelestiaDockShader.vertexShader
+      fragmentShader: caelestiaDockShader.fragmentShader
+    }
+  }
+
+  // Optional Caelestia GPU SDF blob surface (enabled with "caelestia": true in
+  // shell.json). Melts the dock into the screen edge/4px frame with circular
+  // smin tangent fillets and velocity-driven jelly deformation.
+  ShaderEffect {
+    id: caelestiaDockShader
+    z: -1
+    blending: true
+    visible: dockWindow.caelestiaStyle && !dockWindow.extend && dockWindow.dock && dockWindow.dock.background !== "none" && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
+    opacity: shelf.opacity
+
+    readonly property real pad: Style.space(28)
+    readonly property real startPad: (dockWindow.caelestiaStyle && !dockWindow.vertical) ? Style.space(6) : 0
+    readonly property int edgeBleed: 4
+    readonly property real maxTuck: Math.max(1, dockWindow.slotSize + dockWindow.gap)
+    readonly property real tuckRatio: bodyItem.tuck / maxTuck
+    readonly property real clampedTuck: Math.min(1, Math.max(0, tuckRatio))
+    readonly property real midPulse: Math.sin(clampedTuck * Math.PI)
+    readonly property real bouncePull: Math.max(0, -tuckRatio)
+    readonly property real majorJelly: Math.min(1.13, 1.0 + 0.050 * midPulse + 0.90 * bouncePull)
+    readonly property real minorJelly: Math.max(0.90, 1.0 - 0.022 * midPulse - 0.25 * bouncePull)
+
+    readonly property real shelfTop: shelf.y
+    readonly property real shelfBottom: dockWindow.height - shelf.y
+    readonly property real shelfLeft: shelf.x
+    readonly property real shelfRight: dockWindow.width - shelf.x
+
+    x: dockWindow.position === "left" ? 0
+      : (dockWindow.position === "right" ? Math.max(0, dockWindow.width - shelfRight - pad)
+      : Math.max(0, shelf.x - startPad - pad))
+    y: dockWindow.position === "top" ? 0
+      : (dockWindow.position === "bottom" ? Math.max(0, dockWindow.height - Math.max(0, shelfBottom) - pad)
+      : Math.max(0, shelf.y - pad))
+    width: dockWindow.vertical
+      ? Math.max(1, (dockWindow.position === "left" ? Math.max(0, shelf.x + shelf.width) : Math.max(0, shelfRight)) + pad)
+      : Math.min(dockWindow.width - x, shelf.width + startPad + pad * 2)
+    height: dockWindow.vertical
+      ? Math.min(dockWindow.height - y, shelf.height + pad * 2)
+      : Math.max(1, (dockWindow.position === "top" ? Math.max(0, shelf.y + shelf.height) : Math.max(0, shelfBottom)) + pad)
+
+    property real smoothK: Style.space(22)
+    property real cornerR: Style.space(18)
+    property real edgeSide: dockWindow.position === "left" ? 0.0
+      : (dockWindow.position === "right" ? 1.0
+      : (dockWindow.position === "top" ? 2.0 : 3.0))
+    property vector2d itemSize: Qt.vector2d(width, height)
+    property vector2d deform: dockWindow.vertical
+      ? Qt.vector2d(majorJelly, minorJelly)
+      : Qt.vector2d(minorJelly, majorJelly)
+    property vector4d panelRect: dockWindow.position === "left"
+      ? Qt.vector4d(-edgeBleed, shelf.y - y, Math.max(0, shelf.x + shelf.width) + edgeBleed, shelf.height)
+      : (dockWindow.position === "right"
+        ? Qt.vector4d(shelf.x - x, shelf.y - y, (dockWindow.width - shelf.x) + edgeBleed, shelf.height)
+        : (dockWindow.position === "top"
+          ? Qt.vector4d(shelf.x - startPad - x, -edgeBleed, shelf.width + startPad, Math.max(0, shelf.y + shelf.height) + edgeBleed)
+          : Qt.vector4d(shelf.x - startPad - x, shelf.y - y, shelf.width + startPad, (dockWindow.height - shelf.y) + edgeBleed)))
+    property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0)
+    property color rimColor: Qt.rgba(Commons.Color.bar.text.r, Commons.Color.bar.text.g, Commons.Color.bar.text.b, 0.12)
+
+    vertexShader: Qt.resolvedUrl("shaders/caelestia_blob.vert.qsb")
+    fragmentShader: Qt.resolvedUrl("shaders/caelestia_blob.frag.qsb")
   }
 
   // Interactive hit area across the full extended strip so right-click and
@@ -161,18 +302,20 @@ Item {
       height: dockWindow.vertical ? Style.space(12) : parent.height
 
       Rectangle {
-        anchors.left: parent.left
-        anchors.top: parent.top
-        width: dockWindow.vertical ? parent.width : 1
-        height: dockWindow.vertical ? 1 : parent.height
-        color: Util.alpha(Commons.Color.bar.text, 0.28)
+        x: dockWindow.vertical ? Math.round((parent.width - width) / 2) : 0
+        y: dockWindow.vertical ? 0 : Math.round((parent.height - height) / 2)
+        width: dockWindow.vertical ? (dockWindow.caelestiaStyle ? Math.round(parent.width * 0.52) : parent.width) : 1
+        height: dockWindow.vertical ? 1 : (dockWindow.caelestiaStyle ? Math.round(parent.height * 0.52) : parent.height)
+        color: extendedPeekMouse.containsMouse
+          ? Util.alpha(Commons.Color.accent, 0.65)
+          : Util.alpha(Commons.Color.bar.text, dockWindow.caelestiaStyle ? 0.16 : 0.28)
       }
 
       Rectangle {
         anchors.fill: parent
         color: extendedPeekMouse.containsMouse
-          ? Util.alpha(Commons.Color.accent, 0.42)
-          : Util.alpha(Commons.Color.bar.text, 0.08)
+          ? Util.alpha(Commons.Color.accent, dockWindow.caelestiaStyle ? 0.30 : 0.42)
+          : (dockWindow.caelestiaStyle ? "transparent" : Util.alpha(Commons.Color.bar.text, 0.08))
         Behavior on color { ColorAnimation { duration: Style.duration(100) } }
       }
 

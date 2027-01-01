@@ -188,7 +188,9 @@ Item {
       : dockWindow.position === "right" ? dockWindow.leftInset + Math.round((dockWindow.iconInset + dockWindow.iconSize + dockWindow.slotSize - edgeInset - width) / 2)
       : Math.round((appSlot.width - width) / 2)
     y: dockWindow.position === "top" ? dockWindow.topInset + Math.round((edgeInset + dockWindow.iconInset - height) / 2)
-      : dockWindow.position === "bottom" ? dockWindow.topInset + Math.round((dockWindow.iconInset + dockWindow.iconSize + dockWindow.slotSize - edgeInset - height) / 2)
+      : dockWindow.position === "bottom" ? (dockWindow.caelestiaStyle
+        ? dockWindow.topInset + dockWindow.iconInset + dockWindow.iconSize + Math.round((dockWindow.iconInset - height) / 2) - (dockWindow.extend ? 4 : 2)
+        : dockWindow.topInset + Math.round((dockWindow.iconInset + dockWindow.iconSize + dockWindow.slotSize - edgeInset - height) / 2))
       : Math.round((appSlot.height - height) / 2)
     transform: Translate {
       x: dockWindow.vertical ? 0 : appSlot.displayedShift

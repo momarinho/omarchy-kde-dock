@@ -27,6 +27,7 @@ PanelWindow {
   readonly property string position: dock ? dock.position : "bottom"
   readonly property bool vertical: dock ? dock.vertical : false
   readonly property bool extend: !!dock && dock.extend
+  readonly property bool caelestiaStyle: !!dock && dock.caelestiaStyle
   readonly property bool windowPreviews: !dock || dock.windowPreviews
   readonly property bool showDesktopButton: !dock || dock.showDesktopButton
   readonly property string align: dock ? dock.align : "center"
@@ -533,15 +534,19 @@ PanelWindow {
       function onShownChanged() { body.catchUpTuck() }
     }
 
-    // Tucking away is quicker than coming back, though not so quick that the
-    // dock seems to vanish rather than slide off. A gentler curve than
-    // Style.easeOut, which crosses the short slide in a frame or two.
+    // Tucking away is quicker than coming back. In Caelestia style, use the
+    // expressive M3 elastic curve so the dock pops fluidly out of the frame.
     NumberAnimation {
       id: tuckMotion
       target: body
       property: "tuck"
-      duration: Style.duration(tuckMotion.to > 0 ? 156 : 180)
-      easing.type: Easing.OutCubic
+      duration: Style.duration(window.caelestiaStyle
+        ? (tuckMotion.to > 0 ? 180 : 340)
+        : (tuckMotion.to > 0 ? 156 : 180))
+      easing.type: window.caelestiaStyle ? Easing.Bezier : Easing.OutCubic
+      easing.bezierCurve: tuckMotion.to > 0
+        ? [0.34, 0.8, 0.34, 1.0, 1, 1]
+        : [0.34, 1.48, 0.22, 1.0, 1, 1]
     }
 
     readonly property real restX: window.position === "left" ? 0
