@@ -22,9 +22,14 @@ Plugin de dock personalizado para o [Omarchy](https://omarchy.org/) (clone do `o
 >   "caelestia": true
 > }
 > ```
+> - **Fundos disponíveis (`auto` / `glassy` / `opaque` / `none`):**
+>   - `auto`: respeita o desktop vazio (ícones soltos sem fundo) e mostra a dock fundida apenas quando há janelas no workspace (acompanhando o acabamento opaco ou fosco do painel no modo `caelestia: true`).
+>   - `glassy` (**Vidro fosco**): fundo translúcido (`0.35`) com blur real do Hyprland (igual ao painel em `glassy`), tanto na dock flutuante SDF quanto estendida.
+>   - `opaque` (**Opaco**): fundo sólido (`1.0`) sempre visível.
+>   - `none` (**Limpo**): sempre transparente.
 > - **Sem estender (`extend: false`):** a dock derrete na borda/moldura de 4px usando o shader GPU SDF pré-compilado (`shaders/caelestia_blob.{vert,frag}.qsb`, não precisa instalar `qt6-shadertools`), com arcos circulares `smin` sem contorno/emenda, deformação *jelly* e física elástica M3 no `tuckMotion`. O hover do botão **Mostrar área de trabalho** reutiliza o mesmo shader recortado no divisor para seguir exatamente a curva arredondada + o arco côncavo.
-> - **Estendida às bordas (`extend: true`):** faixa sólida na cor da barra (sem *hairline* interna), cápsula tonal abraçando os ícones e divisor suave do Show Desktop.
-> - **Grade de apps fundida (`AppGrid.qml`):** no modo `"caelestia": true`, a grade de apps desliza da borda inferior fundida via shader GPU SDF com curva elástica M3, busca em pílula com contador de resultados e alinhamento automático pela posição da barra (mantendo o card centralizado padrão para quem usa `caelestia: false`).
+> - **Estendida às bordas (`extend: true`):** faixa contínua na cor/acabamento escolhido (opaco ou fosco com blur), cápsula tonal abraçando os ícones e divisor suave do Show Desktop.
+> - **Grade de apps fundida (`AppGrid.qml`):** no modo `"caelestia": true`, a grade de apps desliza da borda inferior fundida via shader GPU SDF (acompanhando o acabamento fosco com blur quando painel/dock estão em `glassy`), busca em pílula com contador de resultados e alinhamento automático pela posição da barra (mantendo o card centralizado padrão para quem usa `caelestia: false`).
 > - **Indicador de app aberto:** recuado levemente para ficar centralizado dentro da dock/cápsula.
 
 ## O que vem incluído

@@ -84,7 +84,8 @@ assert(m.cycleIndex(0, 3, 1) === 1, 'cycle +1');
 assert(m.cycleIndex(0, 3, -1) === 2, 'cycle wrap -1');
 assert(m.cycleIndex(2, 3, 1) === 0, 'cycle wrap +1');
 assert(m.nextBackground('auto') === 'glassy', 'bg auto->glassy');
-assert(m.nextBackground('glassy') === 'none', 'bg glassy->none');
+assert(m.nextBackground('glassy') === 'opaque', 'bg glassy->opaque');
+assert(m.nextBackground('opaque') === 'none', 'bg opaque->none');
 assert(m.nextBackground('none') === 'auto', 'bg none->auto');
 assert(m.tr('dodgeActive', 'pt-BR') === 'Desviar da janela ativa', 'i18n pt-BR');
 assert(m.tr('dodgeActive', 'en') === 'Dodge active window', 'i18n en');
@@ -92,10 +93,10 @@ console.log('  OK: todos os testes passaram');
 "
 
 echo ""
-echo "[2/3] Testando IPC e ciclo automático de fundo (glassy/none/auto)"
+echo "[2/3] Testando IPC e ciclo automático de fundo (auto/glassy/opaque/none)"
 notify "Teste automático: alternando fundo da dock"
 omarchy-shell omarchy.dock refresh
-for step in 1 2 3; do
+for step in 1 2 3 4; do
   omarchy-shell omarchy.dock cycleBackground
   sleep 1.2
   echo "  Ciclo $step -> $(omarchy-dock background)"

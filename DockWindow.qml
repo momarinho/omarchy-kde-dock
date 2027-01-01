@@ -76,9 +76,11 @@ PanelWindow {
     }
     return false
   }
-  // An auto dock is glassy once its workspace has a window, and clear on
-  // the wallpaper of an empty one.
-  readonly property bool glassy: !!dock && (dock.background === "glassy" || (dock.background === "auto" && occupied))
+  // An auto dock shows its shelf only when its workspace has a window, and
+  // leaves icons clear over the wallpaper on an empty workspace.
+  readonly property bool hasBackground: !!dock && (dock.background === "glassy" || dock.background === "opaque" || (dock.background === "auto" && occupied))
+  readonly property bool frostedBackground: !!dock && (dock.background === "glassy" || (dock.background === "auto" && (!caelestiaStyle || dock.barBackground !== "opaque")))
+  readonly property bool glassy: hasBackground
   readonly property bool present: !!dock && dock.visibility !== "off" && (floating || !!workspace)
   readonly property bool shown: present && fullscreenMode < 2
   // A hidden dock waits off screen until the pointer reaches its edge, and

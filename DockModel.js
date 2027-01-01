@@ -57,7 +57,7 @@ function cycleIndex(current, count, step) {
 }
 
 function nextBackground(current) {
-  var order = ["auto", "glassy", "none"]
+  var order = ["auto", "glassy", "opaque", "none"]
   var idx = order.indexOf(String(current || "auto"))
   return order[(idx + 1) % order.length]
 }
@@ -102,7 +102,8 @@ var CUSTOM_STRINGS = {
     workspaceN: "Workspace %1",
     showDesktopButton: "Show Desktop button",
     showDesktop: "Show Desktop",
-    windowOverview: "Window Overview"
+    windowOverview: "Window Overview",
+    backgroundOpaque: "Opaque"
   },
   "pt-BR": {
     extendToEdges: "Estender até as bordas",
@@ -142,7 +143,8 @@ var CUSTOM_STRINGS = {
     workspaceN: "Área de trabalho %1",
     showDesktopButton: "Botão Mostrar área de trabalho",
     showDesktop: "Mostrar área de trabalho",
-    windowOverview: "Visão geral de janelas"
+    windowOverview: "Visão geral de janelas",
+    backgroundOpaque: "Opaco"
   },
   pt: {
     extendToEdges: "Estender até às bordas",
@@ -182,7 +184,8 @@ var CUSTOM_STRINGS = {
     workspaceN: "Área de trabalho %1",
     showDesktopButton: "Botão Mostrar área de trabalho",
     showDesktop: "Mostrar área de trabalho",
-    windowOverview: "Visão geral de janelas"
+    windowOverview: "Visão geral de janelas",
+    backgroundOpaque: "Opaco"
   }
 }
 

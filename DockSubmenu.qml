@@ -97,7 +97,12 @@ BorderSurface {
     }
 
     Repeater {
-      model: [["auto", Commons.I18n.t("dock.backgroundAuto")], ["glassy", Commons.I18n.t("dock.backgroundGlassy")], ["none", Commons.I18n.t("dock.backgroundClear")]]
+      model: [
+        ["auto", Commons.I18n.t("dock.backgroundAuto")],
+        ["glassy", Commons.I18n.t("dock.backgroundGlassy")],
+        ["opaque", dockWindow.tr("backgroundOpaque")],
+        ["none", Commons.I18n.t("dock.backgroundClear")]
+      ]
 
       delegate: PopupMenuRow {
         required property var modelData
@@ -106,7 +111,12 @@ BorderSurface {
         text: modelData[1]
         checked: !!dockWindow.dock && dockWindow.dock.background === modelData[0]
         onTriggered: {
-          Util.execDetached("omarchy-dock background " + modelData[0])
+          if (modelData[0] === "opaque") {
+            if (dockWindow.dock) dockWindow.dock.setDockOption("background", "opaque")
+            Util.execDetached("omarchy-dock sync-glass")
+          } else {
+            Util.execDetached("omarchy-dock background " + modelData[0])
+          }
           dockWindow.closeMenu()
         }
       }

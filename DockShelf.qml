@@ -55,11 +55,12 @@ Item {
       function onGlassyChanged() { Qt.callLater(shelf.place) }
     }
 
-    visible: (on || (dockWindow.caelestiaStyle && dockWindow.dock && dockWindow.dock.background !== "none")) && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
+    visible: on && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
     opacity: bodyItem.opacity
     color: (dockWindow.caelestiaStyle && !dockWindow.extend)
       ? "transparent"
-      : (dockWindow.caelestiaStyle ? Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0) : Util.alpha(Commons.Color.bar.background, 0.88))
+      : Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b,
+          dockWindow.frostedBackground ? 0.35 : (dockWindow.caelestiaStyle ? 1.0 : 0.88))
     border.width: (dockWindow.extend || dockWindow.caelestiaStyle) ? 0 : 1
     border.color: Util.alpha(Commons.Color.bar.text, 0.11)
     radius: dockWindow.extend ? 0 : Math.round(dockWindow.slotSize * 0.36)
@@ -191,12 +192,12 @@ Item {
     id: caelestiaDockShader
     z: -1
     blending: true
-    visible: dockWindow.caelestiaStyle && !dockWindow.extend && dockWindow.dock && dockWindow.dock.background !== "none" && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
+    visible: dockWindow.caelestiaStyle && !dockWindow.extend && shelf.on && dockWindow.present && bodyItem.tuck < dockWindow.slotSize + dockWindow.gap
     opacity: shelf.opacity
 
     readonly property real pad: Style.space(28)
     readonly property real startPad: (dockWindow.caelestiaStyle && !dockWindow.vertical) ? Style.space(6) : 0
-    readonly property int edgeBleed: 4
+    readonly property int edgeBleed: dockWindow.frostedBackground ? 0 : 4
     readonly property real maxTuck: Math.max(1, dockWindow.slotSize + dockWindow.gap)
     readonly property real tuckRatio: bodyItem.tuck / maxTuck
     readonly property real clampedTuck: Math.min(1, Math.max(0, tuckRatio))
@@ -239,7 +240,7 @@ Item {
         : (dockWindow.position === "top"
           ? Qt.vector4d(shelf.x - startPad - x, -edgeBleed, shelf.width + startPad, Math.max(0, shelf.y + shelf.height) + edgeBleed)
           : Qt.vector4d(shelf.x - startPad - x, shelf.y - y, shelf.width + startPad, (dockWindow.height - shelf.y) + edgeBleed)))
-    property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0)
+    property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, dockWindow.frostedBackground ? 0.35 : 1.0)
     property color rimColor: Qt.rgba(0, 0, 0, 0)
 
     vertexShader: Qt.resolvedUrl("shaders/caelestia_blob.vert.qsb")

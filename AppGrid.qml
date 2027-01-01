@@ -14,6 +14,7 @@ Item {
   property bool opened: false
   property bool panelShown: false
   readonly property bool caelestiaStyle: !!(root.dock && root.dock.caelestiaStyle)
+  readonly property bool frostedGrid: caelestiaStyle && !!root.dock && (root.dock.barBackground === "glassy" || root.dock.background === "glassy")
   readonly property string barPosition: root.dock ? root.dock.barPosition : "top"
   readonly property int leftReserve: caelestiaStyle && barPosition === "left" ? Style.bar.sizeVertical : 0
   readonly property int rightReserve: caelestiaStyle && barPosition === "right" ? Style.bar.sizeVertical : 0
@@ -286,7 +287,7 @@ Item {
           root.cardWidth,
           root.cardHeight + 6
         )
-        property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, 1.0)
+        property color fillColor: Qt.rgba(Commons.Color.bar.background.r, Commons.Color.bar.background.g, Commons.Color.bar.background.b, root.frostedGrid ? 0.42 : 1.0)
         property color rimColor: Qt.rgba(0, 0, 0, 0)
 
         vertexShader: Qt.resolvedUrl("shaders/caelestia_blob.vert.qsb")

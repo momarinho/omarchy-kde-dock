@@ -89,6 +89,14 @@ Item {
     var p = String(raw || "top").toLowerCase()
     return (p === "left" || p === "right" || p === "top" || p === "bottom") ? p : "top"
   }
+  readonly property string barBackground: {
+    var barCfg = shell && shell.shellConfig && shell.shellConfig.bar
+      ? shell.shellConfig.bar
+      : (_userShellConfig && _userShellConfig.bar ? _userShellConfig.bar : null)
+    if (!barCfg) return "opaque"
+    var bg = barCfg.background ? String(barCfg.background).toLowerCase() : (barCfg.transparent === true ? "none" : "opaque")
+    return (bg === "opaque" || bg === "glassy" || bg === "none") ? bg : "opaque"
+  }
   readonly property bool windowPreviews: dockConfig.windowPreviews !== false
   readonly property bool showDesktopButton: dockConfig.showDesktopButton !== false
   readonly property string align: DockModel.normalizeAlign(dockConfig.align)
@@ -211,6 +219,11 @@ Item {
 
   function cycleBackground() {
     var next = DockModel.nextBackground(root.background)
+    if (next === "opaque") {
+      root.setDockOption("background", "opaque")
+      Util.execDetached("omarchy-dock sync-glass")
+      return
+    }
     var nextPending = Object.assign({}, root._pendingDockOptions || ({}))
     nextPending.background = next
     root._pendingDockOptions = nextPending
