@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -229,6 +230,10 @@ Item {
     id: panel
     shown: root.caelestiaStyle ? root.panelShown : root.opened
     shownKeyboardFocus: root.opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    mask: (!root.caelestiaStyle || root.opened) ? null : closingPassThroughRegion
+    Region {
+      id: closingPassThroughRegion
+    }
     WlrLayershell.namespace: "omarchy-dock-apps"
     Rectangle {
       anchors.fill: parent

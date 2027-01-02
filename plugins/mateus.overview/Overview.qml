@@ -245,7 +245,7 @@ Item {
     if (entry.special && entry.specialName) {
       var safeSpecial = String(entry.specialName).replace(/[^a-zA-Z0-9_-]/g, "")
       if (safeSpecial) {
-        Hyprland.dispatch("function() local ws = hl.get_workspace('special:" + safeSpecial + "'); if not (ws and ws.visible) then hl.dispatch(hl.dsp.workspace.toggle_special('" + safeSpecial + "')) end end")
+        Hyprland.dispatch("function() if _G.omarchy_allow_dropdown then _G.omarchy_allow_dropdown('" + safeSpecial + "') end; local ws = hl.get_workspace('special:" + safeSpecial + "'); if not (ws and ws.visible) then hl.dispatch(hl.dsp.workspace.toggle_special('" + safeSpecial + "')) end end")
       }
     }
 
